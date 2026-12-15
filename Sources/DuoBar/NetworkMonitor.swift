@@ -7,6 +7,8 @@ import Network
 @MainActor
 final class NetworkMonitor: NSObject {
     private(set) var info = NetworkInfo.placeholder
+    private(set) var hasObservedPath = false
+    private var deliveredPath = false
     var onChange: ((NetworkInfo) -> Void)?
 
     /// 面板打开时加快刷新，让信号强度看起来是“活的”。
@@ -61,6 +63,7 @@ final class NetworkMonitor: NSObject {
         pathMonitor.pathUpdateHandler = { [weak self] newPath in
             let summary = PathSummary(newPath)
             Task { @MainActor [weak self] in
+                self?.hasObservedPath = true
                 self?.path = summary
                 self?.refresh()
             }
@@ -155,7 +158,9 @@ final class NetworkMonitor: NSObject {
             }
         }
 
-        guard new != info else { return }
+        // 首次可靠路径即使与占位值相同，也需要为变化记录建立基线。
+        guard new != info || (hasObservedPath && !deliveredPath) else { return }
+        deliveredPath = hasObservedPath
         info = new
         onChange?(new)
     }

@@ -158,14 +158,60 @@ final class AppModel {
     private(set) var launchAtLogin = false
     private(set) var loginItemNote: String?
 
-    /// 三个位置各显示什么。
+    private(set) var sceneBook: SceneBook
+    private(set) var previousScenes: SceneBook?
+    private(set) var recent = RecentChanges()
+    private(set) var peeking = false
+    /// 仅影响菜单栏中的圆点，不修改传感器读数或任何偏好。
+    var focusedDot: Int? {
+        didSet { if focusedDot != oldValue { onIconChange?() } }
+    }
+
     private(set) var layout: IconLayout {
-        didSet {
-            guard layout != oldValue else { return }
-            Self.defaults.set(layout.storageValue, forKey: Keys.layout)
-            refreshSources()
-            onIconChange?()
+        get { sceneBook.current.layout }
+        set {
+            guard layout != newValue else { return }
+            var book = sceneBook
+            book.edit(newValue)
+            replaceBook(book)
+            previousScenes = nil
         }
+    }
+
+    var recordChanges: Bool {
+        didSet {
+            defaults.set(recordChanges, forKey: Keys.recordChanges)
+            if !recordChanges { recent = RecentChanges() }
+            refreshSources()
+        }
+    }
+
+    var meetingOnMic: Bool {
+        didSet { updateRule(meetingOnMic, key: Keys.meetingOnMic) }
+    }
+    var developOnDisplay: Bool {
+        didSet { updateRule(developOnDisplay, key: Keys.developOnDisplay) }
+    }
+    var enablePeek: Bool {
+        didSet {
+            defaults.set(enablePeek, forKey: Keys.enablePeek)
+            if !enablePeek { setPeek(false) }
+        }
+    }
+    var peekSceneID: String {
+        didSet {
+            defaults.set(peekSceneID, forKey: Keys.peekScene)
+            if peeking { refreshSources(); onIconChange?() }
+        }
+    }
+    var peekLayout: IconLayout { sceneBook.scene(peekSceneID)?.layout ?? .quickLook }
+    var menuLayout: IconLayout { peeking ? peekLayout : layout }
+    var fitMenuBar: Bool {
+        didSet { save(fitMenuBar, Keys.fitMenuBar) }
+    }
+    private(set) var menuBarHeight: CGFloat?
+    var effectiveIconScale: Double {
+        MenuBarIcon.fittedScale(iconScale, height: fitMenuBar ? menuBarHeight : nil)
     }
 
     var percentMode: PercentMode {
@@ -232,6 +278,8 @@ final class AppModel {
     /// 面板是否打开。打开时网络信息刷新得更勤。
     var panelVisible = false {
         didSet {
+            scheduleSceneChange()
+            if !panelVisible { focusedDot = nil }
             networkMonitor.fastPolling = panelVisible
             if panelVisible {
                 batteryMonitor.refresh()
@@ -264,7 +312,7 @@ final class AppModel {
     /// 每天向 GitHub 查询一次新版本。
     var autoCheckUpdates: Bool {
         didSet {
-            Self.defaults.set(autoCheckUpdates, forKey: Keys.autoCheckUpdates)
+            defaults.set(autoCheckUpdates, forKey: Keys.autoCheckUpdates)
             scheduleUpdateChecks()
         }
     }
@@ -301,6 +349,7 @@ final class AppModel {
     var settingsVisible = false {
         didSet {
             guard settingsVisible != oldValue else { return }
+            scheduleSceneChange()
             refreshSources()
             if settingsVisible {
                 refreshLoginItem()
@@ -339,11 +388,20 @@ final class AppModel {
     @ObservationIgnored private var pending: Set<Source> = []
     @ObservationIgnored private var samplingTask: Task<Void, Never>?
 
-    private static let defaults = UserDefaults.standard
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var started = false
+    @ObservationIgnored private var sceneTask: Task<Void, Never>?
 
     private enum Keys {
         static let percentMode = "percentMode"
         static let layout = "layout"
+        static let scenes = "layoutScenes.v1"
+        static let meetingOnMic = "meetingOnMic"
+        static let developOnDisplay = "developOnDisplay"
+        static let recordChanges = "recordChanges"
+        static let enablePeek = "enablePeek"
+        static let peekScene = "peekScene"
+        static let fitMenuBar = "fitMenuBar"
         static let batteryColors = "batteryColors"
         static let chargingGreen = "chargingGreen"
         static let indicatorColors = "indicatorColors"
@@ -356,12 +414,20 @@ final class AppModel {
     }
 
     init(wifiOperations: WiFiOperations = .live, initialNetwork: NetworkInfo = .placeholder,
-         networkMonitor: NetworkMonitor = NetworkMonitor()) {
+         networkMonitor: NetworkMonitor = NetworkMonitor(), defaults: UserDefaults = .standard) {
         self.wifiOperations = wifiOperations
         self.networkMonitor = networkMonitor
-        let defaults = Self.defaults
+        self.defaults = defaults
         percentMode = PercentMode(rawValue: defaults.string(forKey: Keys.percentMode) ?? "") ?? .whenLow
-        layout = defaults.string(forKey: Keys.layout).flatMap(IconLayout.init(storageValue:)) ?? .standard
+        let legacy = defaults.string(forKey: Keys.layout).flatMap(IconLayout.init(storageValue:))
+        sceneBook = SceneBook(data: defaults.data(forKey: Keys.scenes), legacy: legacy)
+        meetingOnMic = defaults.bool(forKey: Keys.meetingOnMic)
+        developOnDisplay = defaults.bool(forKey: Keys.developOnDisplay)
+        recordChanges = defaults.object(forKey: Keys.recordChanges) as? Bool ?? true
+        enablePeek = defaults.object(forKey: Keys.enablePeek) as? Bool ?? true
+        peekSceneID = defaults.string(forKey: Keys.peekScene) ?? ""
+        fitMenuBar = defaults.object(forKey: Keys.fitMenuBar) as? Bool ?? true
+        menuBarHeight = MenuBarIcon.smallestMenuBarHeight()
         batteryColors = defaults.object(forKey: Keys.batteryColors) as? Bool ?? true
         chargingGreen = defaults.object(forKey: Keys.chargingGreen) as? Bool ?? true
         indicatorColors = defaults.object(forKey: Keys.indicatorColors) as? Bool ?? true
@@ -376,11 +442,13 @@ final class AppModel {
     }
 
     private func save(_ value: Any, _ key: String) {
-        Self.defaults.set(value, forKey: key)
+        defaults.set(value, forKey: key)
         onIconChange?()
     }
 
     func start() {
+        guard !started else { return }
+        started = true
         batteryMonitor.onChange = { [weak self] info in self?.apply(info) }
         networkMonitor.onChange = { [weak self] info in self?.apply(info) }
         bluetoothMonitor.onChange = { [weak self] on in
@@ -416,7 +484,10 @@ final class AppModel {
 
     // MARK: - 图标
 
-    var iconState: IconState {
+    var iconState: IconState { iconState(for: layout) }
+    var menuIconState: IconState { iconState(for: menuLayout) }
+
+    func iconState(for layout: IconLayout) -> IconState {
         func part(_ kind: MetricKind) -> IconPart {
             IconPart(kind: kind, reading: reading(kind), tint: tint(for: kind))
         }
@@ -471,7 +542,8 @@ final class AppModel {
     }
 
     var accessibilitySummary: String {
-        var parts: [String] = []
+        let layout = menuLayout
+        var parts = [peeking ? "临时查看" : "\(sceneBook.current.name)场景"]
         var seen = Set<MetricKind>()
         for slot in Slot.allCases {
             if let kind = layout.metric(at: slot), seen.insert(kind).inserted {
@@ -487,6 +559,81 @@ final class AppModel {
             parts.insert("电量 \(battery.percent)%", at: 0)
         }
         return parts.joined(separator: "；")
+    }
+
+    // MARK: - 场景与临时读数
+
+    private func replaceBook(_ book: SceneBook, persist: Bool = true) {
+        guard sceneBook != book else { return }
+        sceneBook = book
+        if persist {
+            defaults.set(book.data, forKey: Keys.scenes)
+            // 老版本仍能读取最后一次手选的布局。自动切换和临时查看均不写回。
+            defaults.set(book.manual.layout.storageValue, forKey: Keys.layout)
+        }
+        focusedDot = nil
+        refreshSources()
+        onIconChange?()
+    }
+
+    private func editScenes(_ update: (inout SceneBook) -> Void) {
+        var next = sceneBook
+        update(&next)
+        guard next != sceneBook else { return }
+        previousScenes = sceneBook
+        replaceBook(next)
+    }
+
+    func chooseScene(_ id: String) { editScenes { $0.choose(id) } }
+    func saveScene(as name: String) { editScenes { $0.duplicate(as: name) } }
+    func removeScene(_ id: String) { editScenes { $0.remove(id) } }
+    func restoreScene(_ id: String) { editScenes { $0.restorePreset(id) } }
+
+    func undoScene() {
+        guard let previousScenes else { return }
+        self.previousScenes = nil
+        replaceBook(previousScenes)
+    }
+
+    func clearRecentChanges() { recent.clear() }
+
+    private func updateRule(_ enabled: Bool, key: String) {
+        defaults.set(enabled, forKey: key)
+        refreshSources()
+        scheduleSceneChange()
+    }
+
+    /// 短暂的麦克风探测或插拔抖动不触发布局切换。打开面板操作时不重排按钮。
+    private func scheduleSceneChange() {
+        sceneTask?.cancel()
+        guard started, !panelVisible, !settingsVisible else { return }
+        let meeting = meetingOnMic && indicatorStates[.microphone] == true
+        let external = developOnDisplay && indicatorStates[.externalDisplay] == true
+        var next = sceneBook
+        next.updateTrigger(microphone: meeting, externalScreen: external)
+        guard next.trigger != sceneBook.trigger else { return }
+        sceneTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, let self, !panelVisible, !settingsVisible else { return }
+            var book = sceneBook
+            book.updateTrigger(microphone: meeting, externalScreen: external)
+            previousScenes = nil
+            replaceBook(book, persist: false)
+        }
+    }
+
+    func setPeek(_ requested: Bool) {
+        let show = requested && enablePeek && passwordPromptSSID == nil
+        guard peeking != show else { return }
+        peeking = show
+        refreshSources()
+        onIconChange?()
+    }
+
+    func updateMenuBarHeight(_ value: CGFloat?) {
+        guard menuBarHeight != value else { return }
+        menuBarHeight = value
+        onIconChange?()
     }
 
     // MARK: - 布局
@@ -683,6 +830,7 @@ final class AppModel {
     // MARK: - 事件驱动的数据
 
     private func apply(_ info: BatteryInfo) {
+        if recordChanges && info.hasBattery { recent.observe(.power(info.power)) }
         battery = info
         if info.power == .charging || info.power == .battery || info.isCharged {
             chargeStarting = false
@@ -698,6 +846,9 @@ final class AppModel {
     }
 
     private func apply(_ info: NetworkInfo) {
+        if recordChanges && networkMonitor.hasObservedPath {
+            recent.observe(.network(info.link, associated: info.wifiAssociated, powered: info.wifiPowered))
+        }
         let powerChanged = info.wifiPowered != network.wifiPowered
         network = info
         if powerChanged {
@@ -723,24 +874,41 @@ final class AppModel {
     }
 
     private func setIndicator(_ kind: IndicatorKind, _ on: Bool?) {
+        if recordChanges {
+            switch kind {
+            case .vpn, .headphones, .muted, .microphone, .lowPower, .memoryPressure, .diskLow, .externalDisplay:
+                if let on { recent.observe(.indicator(kind, on)) }
+                else { recent.resetBaseline(kind) }
+            default: break
+            }
+        }
         guard indicatorStates[kind] != on else { return }
         indicatorStates[kind] = on
+        if kind == .microphone || kind == .externalDisplay { scheduleSceneChange() }
         onIconChange?()
     }
 
     // MARK: - 定时采样
 
     private var neededSources: Set<Source> {
-        let metrics = settingsVisible ? Set(MetricKind.allCases) : layout.metricKinds
-        let indicators = settingsVisible ? Set(IndicatorKind.allCases) : layout.activeIndicators
+        var metrics = settingsVisible ? Set(MetricKind.allCases) : layout.metricKinds
+        var indicators = settingsVisible ? Set(IndicatorKind.allCases) : layout.activeIndicators
+        if peeking {
+            metrics.formUnion(peekLayout.metricKinds)
+            indicators.formUnion(peekLayout.activeIndicators)
+        }
+        if recordChanges { indicators.formUnion([.muted, .headphones, .vpn]) }
+        if meetingOnMic { indicators.insert(.microphone) }
+        if developOnDisplay { indicators.insert(.externalDisplay) }
         return Set(metrics.compactMap(\.source) + indicators.compactMap(\.source))
     }
 
     /// 只采样正在显示的内容；布局或设置窗口变化时重新安排。
     private func refreshSources() {
+        guard started else { return }
         // 蓝牙：用到“蓝牙”指示灯时才启动；设置窗口里只在已经授权时顺便读一下，不主动弹权限框。
         let wantsBluetooth = layout.activeIndicators.contains(.bluetooth)
-            || (settingsVisible && BluetoothMonitor.access == .granted)
+            || ((settingsVisible || (peeking && peekLayout.activeIndicators.contains(.bluetooth))) && BluetoothMonitor.access == .granted)
         if wantsBluetooth {
             bluetoothMonitor.start()
         } else if bluetoothMonitor.isRunning {
@@ -752,8 +920,13 @@ final class AppModel {
         guard sources != activeSources || (samplingTask == nil && !sources.isEmpty) else { return }
         // 新加入的差值数据源要重新开始，否则第一次结果会跨越很长一段时间。
         let added = sources.subtracting(activeSources)
-        if added.contains(.cpu) { cpuSampler = CPUSampler() }
-        if added.contains(.throughput) { throughputSampler = ThroughputSampler() }
+        let removed = activeSources.subtracting(sources)
+        for source in added { lastSampled[source] = nil }
+        for kind in IndicatorKind.allCases where kind.source.map(removed.contains) == true {
+            recent.resetBaseline(kind)
+        }
+        if added.contains(.cpu) { cpuSampler = CPUSampler(); readings[.cpu] = nil }
+        if added.contains(.throughput) { throughputSampler = ThroughputSampler(); readings[.throughput] = nil }
         activeSources = sources
         pending.formIntersection(sources)
 
@@ -943,6 +1116,7 @@ final class AppModel {
         cancelPassword()
         guard wantsWiFiScan else { return nil }
         clearWiFiErrors()
+        setPeek(false)
         passwordPromptHint = hint
         passwordPromptSSID = ssid
         return await withCheckedContinuation { passwordReply = $0 }
@@ -950,6 +1124,7 @@ final class AppModel {
 
     /// 开发用：只展开密码框看样子，不会加入网络。
     func debugShowPasswordPrompt(for ssid: String, hint: String? = nil) {
+        setPeek(false)
         passwordPromptHint = hint
         passwordPromptSSID = ssid
     }
@@ -1039,7 +1214,7 @@ final class AppModel {
         do {
             let release = try await UpdateChecker.latestRelease()
             lastUpdateCheck = Date()
-            Self.defaults.set(lastUpdateCheck, forKey: Keys.lastUpdateCheck)
+            defaults.set(lastUpdateCheck, forKey: Keys.lastUpdateCheck)
             if UpdateChecker.isNewer(release.version, than: UpdateChecker.currentVersion) {
                 if manual, skippedVersion == release.version { setSkippedVersion(nil) }
                 updateStatus = .available(release)
@@ -1131,7 +1306,7 @@ final class AppModel {
 
     private func setSkippedVersion(_ version: String?) {
         skippedVersion = version
-        Self.defaults.set(version, forKey: Keys.skippedVersion)
+        defaults.set(version, forKey: Keys.skippedVersion)
     }
 
     // MARK: - 权限

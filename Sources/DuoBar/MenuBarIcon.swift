@@ -35,6 +35,14 @@ enum MenuBarIcon {
         return Metrics(size: size, radius: radius, center: center, style: style)
     }
 
+    /// 一个状态项在多块屏幕上共用同一张图。临时收窄实际尺寸，保留用户偏好。
+    static func fittedScale(_ preferred: Double, height: CGFloat?) -> Double {
+        guard let height, height > 0, metrics(scale: preferred).contentHeight > height else { return preferred }
+        let steps = (70...max(70, Int((preferred * 100).rounded(.down))))
+        let fit = steps.last { metrics(scale: Double($0) / 100).contentHeight <= height }
+        return fit.map { Double($0) / 100 } ?? scaleRange.lowerBound
+    }
+
     static func image(for state: IconState, scale: CGFloat = 1, embeddedPercent: Int? = nil,
                       embeddedPercentProgress: CGFloat = 0) -> NSImage {
         let colorful = state.hasTint
