@@ -195,10 +195,36 @@ final class AppModel {
     /// 面板里显示 Wi-Fi 开关和附近的网络。
     var showWiFiControls: Bool {
         didSet {
+            if !showWiFiControls { wifiDetailVisible = false }
             save(showWiFiControls, Keys.showWiFiControls)
             updateWiFiScanning()
         }
     }
+
+    var quickWiFiToggle: Bool {
+        didSet { save(quickWiFiToggle, Keys.quickWiFiToggle) }
+    }
+
+    var canToggleWiFiFromIcon: Bool {
+        showWiFiControls && quickWiFiToggle && network.hasWiFiHardware && network.link != .ethernet
+    }
+
+    /// 只在用户实际展开无线网络详情时搜索。返回首页也要使在途扫描失效。
+    var wifiDetailVisible = false {
+        didSet {
+            guard wifiDetailVisible != oldValue else { return }
+            if !wifiDetailVisible {
+                wifiScanGeneration += 1
+                clearWiFiErrors()
+                cancelPassword()
+                wifiNetworks = []
+                wifiUnnamedCount = 0
+            }
+            updateWiFiScanning()
+        }
+    }
+
+    var panelHeightLimit: CGFloat = 700
 
     /// 面板正在播放收起的动画（胶囊合拢、缩小淡出），之后 panelVisible 才变成 false。
     var panelClosing = false
@@ -214,7 +240,7 @@ final class AppModel {
                 bluetoothAccess = BluetoothMonitor.access
                 refreshLoginItem()
             } else {
-                wifiScanGeneration += 1
+                wifiDetailVisible = false
                 clearWiFiErrors()
                 chargeMessage = nil
                 // 面板收起时，没输完的密码当作取消。
@@ -323,6 +349,7 @@ final class AppModel {
         static let indicatorColors = "indicatorColors"
         static let iconScale = "iconScale"
         static let showWiFiControls = "showWiFiControls"
+        static let quickWiFiToggle = "quickWiFiToggle"
         static let autoCheckUpdates = "autoCheckUpdates"
         static let lastUpdateCheck = "lastUpdateCheck"
         static let skippedVersion = "skippedVersion"
@@ -340,6 +367,7 @@ final class AppModel {
         indicatorColors = defaults.object(forKey: Keys.indicatorColors) as? Bool ?? true
         let range = MenuBarIcon.scaleRange
         iconScale = min(max(defaults.object(forKey: Keys.iconScale) as? Double ?? 1, range.lowerBound), range.upperBound)
+        quickWiFiToggle = defaults.bool(forKey: Keys.quickWiFiToggle)
         showWiFiControls = defaults.object(forKey: Keys.showWiFiControls) as? Bool ?? true
         autoCheckUpdates = defaults.object(forKey: Keys.autoCheckUpdates) as? Bool ?? true
         lastUpdateCheck = defaults.object(forKey: Keys.lastUpdateCheck) as? Date
@@ -371,7 +399,7 @@ final class AppModel {
                 cancelPassword()
             }
             // 刚授权时立刻重新扫描，把网络名称显示出来。
-            if panelVisible, showWiFiControls, network.wifiPowered {
+            if canScanWiFi {
                 Task { await self.scanWiFi() }
             }
         }
@@ -804,10 +832,13 @@ final class AppModel {
         wifiScanError = nil
     }
 
-    /// 面板开着、Wi-Fi 打开时，每 15 秒扫描一次附近的网络。
+    private var wantsWiFiScan: Bool {
+        panelVisible && wifiDetailVisible && showWiFiControls && network.wifiPowered
+    }
+
+    /// 网络列表可见时，每 15 秒刷新一次。
     private func updateWiFiScanning() {
-        let wanted = panelVisible && showWiFiControls && network.wifiPowered
-        if wanted {
+        if wantsWiFiScan {
             guard wifiScanTask == nil else { return }
             wifiScanTask = Task { [weak self] in
                 while !Task.isCancelled {
@@ -845,11 +876,11 @@ final class AppModel {
     }
 
     private var canScanWiFi: Bool {
-        panelVisible && showWiFiControls && network.wifiPowered && !wifiSwitching && joiningSSID == nil
+        wantsWiFiScan && !wifiSwitching && joiningSSID == nil
     }
 
     func setWiFiPower(_ on: Bool) {
-        guard !wifiSwitching, joiningSSID == nil else { return }
+        guard showWiFiControls, !wifiSwitching, joiningSSID == nil else { return }
         wifiScanGeneration += 1
         wifiSwitching = true
         clearWiFiErrors()
@@ -866,7 +897,7 @@ final class AppModel {
 
     /// 加入网络：已保存的网络直接加入，需要密码的新网络先问密码，企业网络交给系统设置。
     func join(_ target: WiFiNetwork) {
-        guard panelVisible, network.wifiPowered, !wifiSwitching,
+        guard wantsWiFiScan, !wifiSwitching,
               joiningSSID == nil, target.ssid != network.ssid else { return }
         if target.enterprise {
             openWiFiSettings()
@@ -910,7 +941,7 @@ final class AppModel {
     /// 在面板里这个网络下面展开密码框，等用户输入或取消。hint 显示在密码框上面，比如上次没加入成功。
     private func requestPassword(for ssid: String, hint: String? = nil) async -> (password: String, remember: Bool)? {
         cancelPassword()
-        guard panelVisible, network.wifiPowered else { return nil }
+        guard wantsWiFiScan else { return nil }
         clearWiFiErrors()
         passwordPromptHint = hint
         passwordPromptSSID = ssid

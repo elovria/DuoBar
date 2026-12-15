@@ -131,7 +131,10 @@ extension NetworkInfo {
         case .ethernet: return "以太网"
         case .other: return "其他网络"
         case .wifi, .hotspot, .none:
-            if wifiAssociated { return ssid ?? "Wi-Fi" }
+            if wifiAssociated {
+                let name = ssid ?? "Wi-Fi"
+                return link == .none ? "暂无网络路径 · \(name)" : name
+            }
             return hasWiFiHardware && !wifiPowered ? "已关闭" : "未连接"
         }
     }

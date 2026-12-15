@@ -326,7 +326,13 @@ struct GeneralSettingsPage: View {
         Section("面板") {
             Toggle(isOn: $model.showWiFiControls) {
                 Text("显示 Wi-Fi 开关和附近的网络")
-                Text("网络放在图标上时，点面板里的 Wi-Fi 展开；没放时面板里会单独多一个 Wi-Fi。")
+                Text("展开 Wi-Fi 后才搜索附近的网络。默认点整行都打开详情。")
+            }
+            if model.showWiFiControls {
+                Toggle(isOn: $model.quickWiFiToggle) {
+                    Text("点击圆形图标直接开关 Wi-Fi")
+                    Text("开启后，点击网络名称仍然只展开详情。")
+                }
             }
         }
 

@@ -23,7 +23,10 @@ final class StatusController: NSObject {
         panel = MenuPanelController(rootView: PanelView(model: model))
         super.init()
 
-        panel.onShow = { [weak model] in
+        panel.onShow = { [weak model, weak self] in
+            if let screen = self?.statusItem.button?.window?.screen ?? NSScreen.main {
+                model?.panelHeightLimit = screen.visibleFrame.height - 16
+            }
             model?.panelClosing = false
             model?.panelVisible = true
         }

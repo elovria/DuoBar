@@ -4,6 +4,15 @@ import SwiftUI
 struct WiFiSection: View {
     let model: AppModel
     @State private var showOthers = false
+    @State private var contentHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    // 列表之外还要给标题、开关、错误提示、更新入口及底部按钮留出空间。
+    private var listLimit: CGFloat {
+        let reserved: CGFloat = 244 + (model.availableUpdate == nil ? 0 : 82)
+            + (model.wifiMessage == nil ? 0 : 56)
+        return max(100, min(340, model.panelHeightLimit - reserved))
+    }
 
     private var currentSSID: String? {
         model.network.wifiAssociated ? model.network.ssid : nil
@@ -26,7 +35,33 @@ struct WiFiSection: View {
             }
 
             if model.network.wifiPowered {
-                networkList
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            networkList
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self, of: { ceil($0.size.height) }) {
+                            contentHeight = $0
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: min(listLimit, contentHeight > 0 ? contentHeight : 64))
+                    .onChange(of: contentHeight) {
+                        if let ssid = model.passwordPromptSSID {
+                            proxy.scrollTo(ssid, anchor: .center)
+                        }
+                    }
+                    .task(id: model.passwordPromptSSID) {
+                        guard let ssid = model.passwordPromptSSID else { return }
+                        if model.wifiNetworks.contains(where: { $0.ssid == ssid && !$0.known }) {
+                            showOthers = true
+                        }
+                        await Task.yield()
+                        guard !Task.isCancelled else { return }
+                        proxy.scrollTo(ssid, anchor: .center)
+                    }
+                }
             }
 
             if let message = model.wifiMessage {
@@ -66,7 +101,10 @@ struct WiFiSection: View {
 
         if !others.isEmpty {
             MenuRow(title: "其他网络", emphasized: false, action: {
-                withAnimation(.snappy(duration: 0.25)) { showOthers.toggle() }
+                if showOthers, let ssid = model.passwordPromptSSID, others.contains(where: { $0.ssid == ssid }) {
+                    model.cancelPassword()
+                }
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.18)) { showOthers.toggle() }
             }) {
                 EmptyView()
             } trailing: {
@@ -78,15 +116,11 @@ struct WiFiSection: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.secondary)
                     .rotationEffect(.degrees(showOthers ? 90 : 0))
+                    .transaction { if reduceMotion { $0.animation = nil } }
             }
             if showOthers {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(others) { row($0, connected: false) }
-                    }
-                }
-                .frame(maxHeight: 200)
-                .transition(.opacity)
+                ForEach(others) { row($0, connected: false) }
+                    .transition(.opacity)
             }
         }
     }
@@ -130,16 +164,17 @@ struct WiFiSection: View {
             }
             if asking {
                 PasswordEntry(model: model)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .animation(.snappy(duration: 0.25), value: asking)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: asking)
+        .id(network.ssid)
     }
 
     /// 已连接网络下面的小字：信号和频段。
     private var currentDetail: String? {
         let network = model.network
-        let parts = [network.signalText, network.band].compactMap { $0 }
+        let parts = [network.link == .none ? "暂无网络路径" : nil, network.signalText, network.band].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

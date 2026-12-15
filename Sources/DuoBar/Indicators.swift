@@ -33,11 +33,11 @@ enum IndicatorKind: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .bluetooth: "蓝牙"
         case .wifi: "Wi-Fi"
-        case .internet: "已联网"
+        case .internet: "网络路径"
         case .vpn: "VPN"
         case .hotspot: "个人热点"
         case .ethernet: "有线网络"
-        case .headphones: "蓝牙耳机"
+        case .headphones: "蓝牙音频"
         case .microphone: "麦克风使用中"
         case .muted: "静音"
         case .charging: "正在充电"

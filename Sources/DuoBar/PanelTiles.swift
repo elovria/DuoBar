@@ -106,7 +106,7 @@ struct PanelTiles: View {
 
     private func networkInfo(title: String) -> TileInfo {
         let network = model.network
-        let canToggle = model.showWiFiControls && network.hasWiFiHardware && network.link != .ethernet
+        let canToggle = model.canToggleWiFiFromIcon
         return TileInfo(
             title: title, subtitle: network.headline,
             active: network.link != .none && network.link != .other || network.wifiAssociated,

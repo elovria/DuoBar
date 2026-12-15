@@ -74,12 +74,58 @@ struct WiFiStateTests {
         try #require(predicate(), "Wi-Fi state did not settle")
     }
 
+    @Test("Only the visible network list may scan, and leaving it rejects a late result")
+    func scanOnlyInDetail() async throws {
+        let scan = OperationGate<WiFiScan>()
+        let model = model(scan: { try await scan.wait() })
+        defer { model.panelVisible = false; scan.fail() }
+        model.panelVisible = true
+        await model.scanWiFi()
+        #expect(scan.calls == 0)
+        model.wifiDetailVisible = true
+        try await waitUntil { scan.calls == 1 }
+        model.wifiDetailVisible = false
+        scan.succeed(WiFiScan(networks: [target], unnamed: 4))
+        try await waitUntil { !model.wifiScanning }
+        #expect(model.wifiNetworks.isEmpty)
+        #expect(model.wifiUnnamedCount == 0)
+        #expect(model.panelVisible)
+    }
+
+    @Test("Leaving Wi-Fi detail cancels a password request even if the panel remains open")
+    func leavePasswordPrompt() async throws {
+        var secured = target
+        secured.needsPassword = true
+        let model = model()
+        defer { model.panelVisible = false }
+        model.panelVisible = true
+        model.wifiDetailVisible = true
+        model.join(secured)
+        try await waitUntil { model.passwordPromptSSID != nil }
+        model.wifiDetailVisible = false
+        try await waitUntil { model.joiningSSID == nil }
+        #expect(model.passwordPromptSSID == nil)
+        #expect(model.panelVisible)
+    }
+
+    @Test("An associated access point is distinct from a working network path")
+    func associatedWithoutPath() {
+        var info = poweredNetwork
+        info.wifiAssociated = true
+        info.ssid = "Fixture"
+        info.link = .none
+        #expect(info.headline == "暂无网络路径 · Fixture")
+        info.link = .wifi
+        #expect(info.headline == "Fixture")
+    }
+
     @Test("A scan finishing after the panel closes cannot repopulate the list")
     func discardScanAfterClose() async throws {
         let scan = OperationGate<WiFiScan>()
         let model = model(scan: { try await scan.wait() })
         defer { model.panelVisible = false; scan.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         try await waitUntil { scan.calls == 1 }
 
         model.panelVisible = false
@@ -101,10 +147,12 @@ struct WiFiStateTests {
         })
         defer { model.panelVisible = false; oldScan.fail(); freshScan.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         try await waitUntil { oldScan.calls == 1 }
 
         model.panelVisible = false
         model.panelVisible = true
+        model.wifiDetailVisible = true
         oldScan.succeed(WiFiScan(networks: [target], unnamed: 5))
         try await waitUntil { freshScan.calls == 1 }
 
@@ -130,6 +178,7 @@ struct WiFiStateTests {
         )
         defer { model.panelVisible = false; scan.fail(); joining.fail(); power.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         try await waitUntil { scan.calls == 1 }
 
         model.join(target)
@@ -161,6 +210,7 @@ struct WiFiStateTests {
         )
         defer { model.panelVisible = false; scan.fail(); power.fail(); joining.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         try await waitUntil { scan.calls == 1 }
 
         model.setWiFiPower(false)
@@ -189,6 +239,7 @@ struct WiFiStateTests {
         let model = model(join: { _, _ in try await joining.wait() }, password: { _ in "fixture password" })
         defer { model.panelVisible = false; joining.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         model.join(secured)
         try await waitUntil { joining.calls == 1 }
 
@@ -208,6 +259,7 @@ struct WiFiStateTests {
         let model = model(join: { _, _ in try await joining.wait() })
         defer { model.panelVisible = false; joining.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         model.join(secured)
         try await waitUntil { model.passwordPromptSSID == secured.ssid }
         #expect(model.wifiNetworks.contains { $0.ssid == secured.ssid })
@@ -286,6 +338,7 @@ struct WiFiStateTests {
         })
         defer { model.panelVisible = false; first.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         try await waitUntil { first.calls == 1 }
         first.fail()
         try await waitUntil { !model.wifiScanning && model.wifiMessage != nil }
@@ -300,6 +353,7 @@ struct WiFiStateTests {
         let model = model(power: { _ in try await power.wait() })
         defer { model.panelVisible = false; power.fail() }
         model.panelVisible = true
+        model.wifiDetailVisible = true
         model.setWiFiPower(false)
         try await waitUntil { power.calls == 1 }
         power.fail()

@@ -92,6 +92,9 @@ struct PanelView: View {
                 appear()
             }
         }
+        .onChange(of: showsWiFiDetail, initial: true) { _, visible in
+            model.wifiDetailVisible = visible
+        }
         .onChange(of: showsBatteryDetail, initial: true) { _, visible in
             model.batteryDetailVisible = visible
         }
@@ -99,6 +102,15 @@ struct PanelView: View {
 
     private var showsWiFiControls: Bool {
         model.showWiFiControls && model.network.hasWiFiHardware
+    }
+
+    private var showsWiFiDetail: Bool {
+        guard model.panelVisible, showsWiFiControls else { return false }
+        switch tab {
+        case .wifi: return true
+        case let .slot(slot): return model.layout[slot] == .metric(.network)
+        case nil: return false
+        }
     }
 
     private var showsBatteryDetail: Bool {
@@ -300,7 +312,7 @@ private struct IndicatorRow: View {
     }
 
     private var hasSwitch: Bool {
-        (kind == .wifi && model.network.hasWiFiHardware) || kind == .muted
+        (kind == .wifi && model.showWiFiControls && model.network.hasWiFiHardware) || kind == .muted
     }
 
     private var needsPermission: Bool {
@@ -379,7 +391,7 @@ private struct BatteryDetail: View {
 
             if battery.hasBattery {
                 MenuDivider()
-                MenuSectionHeader(title: "使用大量能耗")
+                MenuSectionHeader(title: "近期 CPU 占用较高")
                 energyApps
             }
 
@@ -399,7 +411,7 @@ private struct BatteryDetail: View {
     private var energyApps: some View {
         if let hogs = model.energyHogs {
             if hogs.isEmpty {
-                MenuNote(text: "没有使用大量能耗的 App")
+                MenuNote(text: "最近没有持续占用较高 CPU 的 App")
             } else {
                 ForEach(hogs) { hog in
                     MenuRow(title: hog.name, help: "最近平均占用 \(Int(hog.cpu.rounded()))% CPU",
