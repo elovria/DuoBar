@@ -270,58 +270,69 @@ struct ModuleTile<Glyph: View>: View {
     static var height: CGFloat { 52 }
 
     var body: some View {
-        HStack(spacing: 10) {
-            icon
-            Button(action: action) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(title)
-                            .font(.system(size: 13, weight: .semibold))
-                        if let subtitle {
-                            Text(subtitle)
-                                .font(.system(size: 11))
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    }
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    Spacer(minLength: 4)
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
+        Group {
+            if let iconAction {
+                HStack(spacing: 10) {
+                    Button(action: iconAction) { circle }
+                        .buttonStyle(.plain)
+                        .help(iconHelp ?? "")
+                        .accessibilityLabel(iconHelp ?? title)
+                    detailButton { caption }
                 }
-                .opacity(reveal)
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .padding(.leading, 8)
+                .padding(.trailing, 14)
+            } else {
+                // 图标与文字执行同一动作时，只创建一个可聚焦按钮。两者之间的空隙也能点击。
+                detailButton {
+                    HStack(spacing: 10) {
+                        circle
+                        caption
+                    }
+                    .padding(.leading, 8)
+                    .padding(.trailing, 14)
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
-            .accessibilityValue(subtitle ?? "")
-            .accessibilityHint(expanded ? "收起详情" : "展开详情")
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 14)
         .frame(height: Self.height)
         .modifier(TileBackground(hovering: hovering, reveal: reveal))
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
     }
 
-    @ViewBuilder
-    private var icon: some View {
-        let circle = IconCircle(active: active, size: 36, tint: tint, backgroundOpacity: reveal, glyph: glyph)
-        if let iconAction {
-            Button(action: iconAction) { circle }
-                .buttonStyle(.plain)
-                .help(iconHelp ?? "")
-                .accessibilityLabel(iconHelp ?? title)
-        } else {
-            Button(action: action) { circle }
-                .buttonStyle(.plain)
-                .accessibilityHidden(true)
+    private func detailButton<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        Button(action: action) { content().contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(subtitle ?? "")
+            .accessibilityHint(expanded ? "收起详情" : "展开详情")
+    }
+
+    private var circle: some View {
+        IconCircle(active: active, size: 36, tint: tint, backgroundOpacity: reveal, glyph: glyph)
+    }
+
+    private var caption: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .lineLimit(1)
+            .truncationMode(.tail)
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(expanded ? 90 : 0))
         }
+        .opacity(reveal)
+        .frame(maxHeight: .infinity)
     }
 }
 

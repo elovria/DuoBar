@@ -119,6 +119,23 @@ struct SceneTests {
         #expect(!AppModel(initialNetwork: wifi, defaults: defaults).canToggleWiFiFromIcon)
     }
 
+    @Test("History reflects the primary route, without recording SSIDs or incidental Wi-Fi changes")
+    func routePrivacy() {
+        var info = NetworkInfo.placeholder
+        info.link = .ethernet
+        info.hasWiFiHardware = true
+        let wired = RecentChanges.Change.path(info)
+        info.wifiPowered = true
+        info.wifiAssociated = true
+        info.ssid = "Private Wi-Fi"
+        #expect(RecentChanges.Change.path(info) == wired)
+        info.link = .none
+        let noPath = RecentChanges.Change.path(info)
+        #expect(noPath.title.contains("暂无网络路径"))
+        #expect(!String(describing: noPath).contains("Private Wi-Fi"))
+        #expect(RecentChanges.Change.path(.placeholder).title == "暂无网络路径")
+    }
+
     @Test("Initial readings, repeated samples and quick fluctuations do not flood history")
     func history() {
         var log = RecentChanges()

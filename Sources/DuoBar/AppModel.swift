@@ -201,7 +201,10 @@ final class AppModel {
     var peekSceneID: String {
         didSet {
             defaults.set(peekSceneID, forKey: Keys.peekScene)
-            if peeking { refreshSources(); onIconChange?() }
+            if peeking {
+                refreshSources()
+                onIconChange?()
+            }
         }
     }
     var peekLayout: IconLayout { sceneBook.scene(peekSceneID)?.layout ?? .quickLook }
@@ -847,7 +850,7 @@ final class AppModel {
 
     private func apply(_ info: NetworkInfo) {
         if recordChanges && networkMonitor.hasObservedPath {
-            recent.observe(.network(info.link, associated: info.wifiAssociated, powered: info.wifiPowered))
+            recent.observe(.path(info))
         }
         let powerChanged = info.wifiPowered != network.wifiPowered
         network = info
@@ -925,8 +928,14 @@ final class AppModel {
         for kind in IndicatorKind.allCases where kind.source.map(removed.contains) == true {
             recent.resetBaseline(kind)
         }
-        if added.contains(.cpu) { cpuSampler = CPUSampler(); readings[.cpu] = nil }
-        if added.contains(.throughput) { throughputSampler = ThroughputSampler(); readings[.throughput] = nil }
+        if added.contains(.cpu) {
+            cpuSampler = CPUSampler()
+            readings[.cpu] = nil
+        }
+        if added.contains(.throughput) {
+            throughputSampler = ThroughputSampler()
+            readings[.throughput] = nil
+        }
         activeSources = sources
         pending.formIntersection(sources)
 
