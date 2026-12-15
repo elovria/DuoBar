@@ -13,6 +13,7 @@ final class StatusController: NSObject {
     private var peekTask: Task<Void, Never>?
     private var hoveringButton = false
     private var lastPeek = false
+    private let optionHeld: @MainActor () -> Bool
     private var percentAnimationTask: Task<Void, Never>?
     private var embeddedPercentProgress: CGFloat = 0
     private var embeddedPercentTarget: CGFloat = 0
@@ -21,7 +22,10 @@ final class StatusController: NSObject {
     /// 系统按这个名字记住图标在菜单栏里的位置（用户按住 ⌘ 拖动后也会记住）。
     private static let autosaveName = "DuoBar"
 
-    init(model: AppModel) {
+    init(model: AppModel, optionHeld: @escaping @MainActor () -> Bool = {
+        NSEvent.modifierFlags.contains(.option)
+    }) {
+        self.optionHeld = optionHeld
         self.model = model
         settings = SettingsWindowController(model: model)
         statusItem = Self.makeStatusItem()
@@ -119,12 +123,12 @@ final class StatusController: NSObject {
             model.setPeek(false)
             return
         }
-        model.setPeek(NSEvent.modifierFlags.contains(.option))
+        model.setPeek(optionHeld())
         peekTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(40), tolerance: .milliseconds(8))
                 guard !Task.isCancelled, let self, self.watchesOption else { return }
-                self.model.setPeek(NSEvent.modifierFlags.contains(.option))
+                self.model.setPeek(self.optionHeld())
             }
         }
     }

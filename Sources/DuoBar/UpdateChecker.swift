@@ -27,7 +27,7 @@ enum UpdateError: LocalizedError {
 
 /// 通过 GitHub Releases 检查和下载新版本。只请求公开的发布信息，不发送任何个人数据。
 enum UpdateChecker {
-    static let repository = "Mujh05/DuoBar"
+    static let repository = "elovria/DuoBar"
     static let releasesPage = URL(string: "https://github.com/\(repository)/releases")!
 
     static var currentVersion: String {

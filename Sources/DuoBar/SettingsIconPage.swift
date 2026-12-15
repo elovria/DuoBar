@@ -187,6 +187,7 @@ private struct IconPreview: View {
                 playDemo()
             }
         }
+        .onChange(of: reduceMotion) { if reduceMotion { demo?.cancel(); split = false } }
         .onDisappear { demo?.cancel() }
     }
 

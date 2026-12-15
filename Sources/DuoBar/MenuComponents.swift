@@ -297,6 +297,9 @@ struct ModuleTile<Glyph: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(subtitle ?? "")
+            .accessibilityHint(expanded ? "收起详情" : "展开详情")
         }
         .padding(.leading, 8)
         .padding(.trailing, 14)
@@ -313,9 +316,11 @@ struct ModuleTile<Glyph: View>: View {
             Button(action: iconAction) { circle }
                 .buttonStyle(.plain)
                 .help(iconHelp ?? "")
+                .accessibilityLabel(iconHelp ?? title)
         } else {
             Button(action: action) { circle }
                 .buttonStyle(.plain)
+                .accessibilityHidden(true)
         }
     }
 }

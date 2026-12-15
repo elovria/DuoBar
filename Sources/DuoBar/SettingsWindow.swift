@@ -37,6 +37,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 struct SettingsRoot: View {
     @Bindable var model: AppModel
     @State private var selection: SettingsPage?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel, page: SettingsPage = .icon) {
         self.model = model
@@ -61,6 +62,12 @@ struct SettingsRoot: View {
                 content
             }
             .formStyle(.grouped)
+            .transaction { transaction in
+                if reduceMotion {
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
+            }
             .toggleStyle(.switch)
             // 换页时从顶部开始，不沿用上一页的滚动位置。
             .id(page)
