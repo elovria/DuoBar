@@ -1,5 +1,10 @@
 # DuoBar 项目进度
 
+## 2026-12-16 · 同步 GitHub 主分支
+
+- 1.6.0（11）试用通过后，已将六个提交从 `c8a7af9` 快进推送至 `c8fcf63`。从 [GitHub 主分支](https://github.com/elovria/DuoBar/tree/main) 回读的完整提交号与本地一致。根据 GitHub 返回的迁移提示，已把本地 `origin` 更新为 `https://github.com/elovria/DuoBar.git`，并再次核对了同一提交。
+- 推送前复跑 `swift test`，4 组共 28 项均通过。自定义场景另存、切换和独立进程读回也已验证。收尾提交仅更新本记录，未创建版本标签或 GitHub Release。安装包与备份保留在本地。
+
 ## 2026-12-16 · 原生功能与本机试用
 
 - 从 `c8a7af9` 开始实现评审中的四个修复、指示灯图例、最近变化、场景与自动切换、Option 临时查看、外接屏适配、动效和 Wi-Fi 细节。验证后备份并替换本机应用。
