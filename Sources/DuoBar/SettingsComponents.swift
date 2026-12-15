@@ -214,8 +214,10 @@ struct IndicatorDotRow: View {
                 }
             }
         )) {
-            Text("空着").tag(IndicatorKind?.none)
-            Divider()
+            if model.layout.canClearIndicator(at: index) {
+                Text("空着").tag(IndicatorKind?.none)
+                Divider()
+            }
             ForEach(IndicatorKind.allCases) { kind in
                 if let symbol = kind.symbol {
                     Label(kind.title, systemImage: symbol).tag(IndicatorKind?.some(kind))

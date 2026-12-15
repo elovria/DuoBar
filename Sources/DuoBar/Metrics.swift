@@ -132,14 +132,23 @@ struct IconLayout: Equatable, Sendable {
 
     func metric(at slot: Slot) -> MetricKind? { self[slot]?.metric }
 
-    /// “独立指示灯”只能放在底部；至少要留一个位置。返回是否改成功。
+    /// 只有独立指示灯时，四个空位不会产生任何绘图指令。熄灭的灯依然可见。
+    private var hasVisibleContent: Bool {
+        !metricKinds.isEmpty || !activeIndicators.isEmpty
+    }
+
+    /// “独立指示灯”只能放在底部。至少要留一个可画的元素。
+    func canSet(_ content: SlotContent?, at slot: Slot) -> Bool {
+        if content == .indicators && slot != .dots { return false }
+        var copy = self
+        copy.slots[slot.rawValue] = content
+        return copy.hasVisibleContent
+    }
+
     @discardableResult
     mutating func set(_ content: SlotContent?, at slot: Slot) -> Bool {
-        if content == .indicators && slot != .dots { return false }
-        var copy = slots
-        copy[slot.rawValue] = content
-        guard copy.contains(where: { $0 != nil }) else { return false }
-        slots = copy
+        guard canSet(content, at: slot) else { return false }
+        slots[slot.rawValue] = content
         return true
     }
 
@@ -151,8 +160,15 @@ struct IconLayout: Equatable, Sendable {
         return true
     }
 
+    func canClearIndicator(at index: Int) -> Bool {
+        guard indicators.indices.contains(index) else { return false }
+        var copy = self
+        copy.indicators[index] = nil
+        return copy.hasVisibleContent
+    }
+
     mutating func setIndicator(_ kind: IndicatorKind?, at index: Int) {
-        guard indicators.indices.contains(index) else { return }
+        guard indicators.indices.contains(index), kind != nil || canClearIndicator(at: index) else { return }
         indicators[index] = kind
     }
 
@@ -162,7 +178,7 @@ struct IconLayout: Equatable, Sendable {
     }
 
     func canClear(_ slot: Slot) -> Bool {
-        Slot.allCases.contains { $0 != slot && self[$0] != nil }
+        canSet(nil, at: slot)
     }
 
     var usesIndicators: Bool { self[.dots] == .indicators }
@@ -209,7 +225,7 @@ struct IconLayout: Equatable, Sendable {
         } else {
             indicators = IndicatorKind.defaultSet
         }
-        if slots.allSatisfy({ $0 == nil }) { return nil }
+        guard hasVisibleContent else { return nil }
     }
 
     private static func normalized(_ list: [IndicatorKind?]) -> [IndicatorKind?] {

@@ -66,8 +66,13 @@ struct IndicatorsSettingsPage: View {
         if !model.layout.usesIndicators {
             Section {
                 LabeledContent {
-                    Button("切换到独立指示灯") {
-                        withAnimation(.snappy) { model.setContent(.indicators, for: .dots) }
+                    if model.layout.canSet(.indicators, at: .dots) {
+                        Button("切换到独立指示灯") {
+                            withAnimation(.snappy) { model.setContent(.indicators, for: .dots) }
+                        }
+                    } else {
+                        Text("先为下方任一圆点选择指示灯")
+                            .foregroundStyle(.secondary)
                     }
                 } label: {
                     Text("底部圆点现在显示“\(model.layout[.dots]?.title ?? "不显示")”")

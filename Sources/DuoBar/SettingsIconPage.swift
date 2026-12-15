@@ -91,7 +91,7 @@ struct IconSettingsPage: View {
             ForEach(MetricKind.allCases) { kind in
                 Label(kind.title, systemImage: kind.symbol).tag(SlotContent?.some(.metric(kind)))
             }
-            if slot == .dots {
+            if slot == .dots, model.layout.canSet(.indicators, at: .dots) {
                 Divider()
                 Label(SlotContent.indicators.title, systemImage: SlotContent.indicators.symbol)
                     .tag(SlotContent?.some(.indicators))

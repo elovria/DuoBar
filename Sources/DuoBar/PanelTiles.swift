@@ -27,7 +27,8 @@ struct PanelTiles: View {
             VStack(spacing: Self.spacing) {
                 ForEach(Array(tabs.enumerated()), id: \.element) { index, item in
                     if selected == nil || selected == item {
-                        SplitSlide(progress: progress, index: index,
+                        // 选中项已在顶端，关闭时随窗口淡出，避免再按原行号向上滑出。
+                        SplitSlide(progress: selected == nil ? progress : 1, index: index,
                                    step: ModuleTile<EmptyView>.height + Self.spacing) { reveal, progress in
                             tile(item, reveal: reveal, progress: progress)
                         }
@@ -105,7 +106,7 @@ struct PanelTiles: View {
 
     private func networkInfo(title: String) -> TileInfo {
         let network = model.network
-        let canToggle = network.hasWiFiHardware && network.link != .ethernet
+        let canToggle = model.showWiFiControls && network.hasWiFiHardware && network.link != .ethernet
         return TileInfo(
             title: title, subtitle: network.headline,
             active: network.link != .none && network.link != .other || network.wifiAssociated,

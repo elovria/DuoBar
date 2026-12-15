@@ -215,7 +215,7 @@ final class AppModel {
                 refreshLoginItem()
             } else {
                 wifiScanGeneration += 1
-                wifiMessage = nil
+                clearWiFiErrors()
                 chargeMessage = nil
                 // 面板收起时，没输完的密码当作取消。
                 cancelPassword()
@@ -261,8 +261,10 @@ final class AppModel {
     private(set) var wifiSwitching = false
     /// 正在加入的网络。
     private(set) var joiningSSID: String?
-    /// 最近一次 Wi-Fi 操作失败的原因。
-    private(set) var wifiMessage: String?
+    /// 后台重扫只处理扫描错误，避免覆盖或清掉用户操作失败的原因。
+    private var wifiScanError: String?
+    private var wifiActionError: String?
+    var wifiMessage: String? { wifiActionError ?? wifiScanError }
     /// DuoBar 记住了密码的网络。
     private(set) var rememberedWiFi: [String] = []
 
@@ -483,8 +485,9 @@ final class AppModel {
     /// 把某个指示灯放到某个圆点上；底部圆点还不是指示灯模式时顺便切过去。
     func showIndicator(_ kind: IndicatorKind, atDot index: Int) {
         var new = layout
-        new.set(.indicators, at: .dots)
+        guard new.indicators.indices.contains(index) else { return }
         new.setIndicator(kind, at: index)
+        new.set(.indicators, at: .dots)
         layout = new
     }
 
@@ -796,6 +799,11 @@ final class AppModel {
 
     // MARK: - Wi-Fi 控制
 
+    private func clearWiFiErrors() {
+        wifiActionError = nil
+        wifiScanError = nil
+    }
+
     /// 面板开着、Wi-Fi 打开时，每 15 秒扫描一次附近的网络。
     private func updateWiFiScanning() {
         let wanted = panelVisible && showWiFiControls && network.wifiPowered
@@ -827,11 +835,12 @@ final class AppModel {
         do {
             let scan = try await wifiOperations.scan()
             guard generation == wifiScanGeneration, canScanWiFi, !Task.isCancelled else { return }
+            wifiScanError = nil
             wifiNetworks = scan.networks
             wifiUnnamedCount = scan.unnamed
         } catch {
             guard generation == wifiScanGeneration, canScanWiFi, !Task.isCancelled else { return }
-            wifiMessage = "搜索网络失败：\(error.localizedDescription)"
+            wifiScanError = "搜索网络失败：\(error.localizedDescription)"
         }
     }
 
@@ -843,12 +852,12 @@ final class AppModel {
         guard !wifiSwitching, joiningSSID == nil else { return }
         wifiScanGeneration += 1
         wifiSwitching = true
-        wifiMessage = nil
+        clearWiFiErrors()
         Task {
             do {
                 try await wifiOperations.setPower(on)
             } catch {
-                wifiMessage = "无法\(on ? "打开" : "关闭") Wi-Fi：\(error.localizedDescription)"
+                wifiActionError = "无法\(on ? "打开" : "关闭") Wi-Fi：\(error.localizedDescription)"
             }
             wifiSwitching = false
             networkMonitor.refresh()
@@ -867,7 +876,7 @@ final class AppModel {
         // 正在输入密码的行必须一直存在，直到完成或取消加入。
         if !wifiNetworks.contains(where: { $0.ssid == target.ssid }) { wifiNetworks.append(target) }
         joiningSSID = target.ssid
-        wifiMessage = nil
+        clearWiFiErrors()
         Task {
             await performJoin(target)
             joiningSSID = nil
@@ -902,7 +911,7 @@ final class AppModel {
     private func requestPassword(for ssid: String, hint: String? = nil) async -> (password: String, remember: Bool)? {
         cancelPassword()
         guard panelVisible, network.wifiPowered else { return nil }
-        wifiMessage = nil
+        clearWiFiErrors()
         passwordPromptHint = hint
         passwordPromptSSID = ssid
         return await withCheckedContinuation { passwordReply = $0 }
@@ -936,11 +945,11 @@ final class AppModel {
         do {
             try await wifiOperations.join(target.ssid, password)
             Self.wifiLog.notice("加入成功：\(step, privacy: .public)")
-            wifiMessage = nil
+            clearWiFiErrors()
             return true
         } catch {
             Self.wifiLog.notice("加入失败（\(step, privacy: .public)）：\(error.localizedDescription, privacy: .public)")
-            wifiMessage = "无法加入“\(target.ssid)”：\(error.localizedDescription)"
+            wifiActionError = "无法加入“\(target.ssid)”：\(error.localizedDescription)"
             return false
         }
     }

@@ -275,4 +275,37 @@ struct WiFiStateTests {
         try await waitUntil { !monitor.info.wifiAssociated }
         #expect(monitor.info.ssid == nil)
     }
+
+    @Test("A successful scan clears a previous scan error")
+    func scanRecoversAfterFailure() async throws {
+        let first = OperationGate<WiFiScan>()
+        let result = WiFiScan(networks: [target], unnamed: 0)
+        let model = model(scan: {
+            if await first.calls == 0 { return try await first.wait() }
+            return result
+        })
+        defer { model.panelVisible = false; first.fail() }
+        model.panelVisible = true
+        try await waitUntil { first.calls == 1 }
+        first.fail()
+        try await waitUntil { !model.wifiScanning && model.wifiMessage != nil }
+        await model.scanWiFi()
+        #expect(model.wifiNetworks == result.networks)
+        #expect(model.wifiMessage == nil)
+    }
+
+    @Test("A successful scan must not hide a power failure")
+    func keepPowerErrorAfterScan() async throws {
+        let power = OperationGate<Void>()
+        let model = model(power: { _ in try await power.wait() })
+        defer { model.panelVisible = false; power.fail() }
+        model.panelVisible = true
+        model.setWiFiPower(false)
+        try await waitUntil { power.calls == 1 }
+        power.fail()
+        try await waitUntil { !model.wifiSwitching && model.wifiMessage != nil }
+        let original = try #require(model.wifiMessage)
+        await model.scanWiFi()
+        #expect(model.wifiMessage == original)
+    }
 }
