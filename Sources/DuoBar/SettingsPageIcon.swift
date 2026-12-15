@@ -34,6 +34,8 @@ enum PageGlyph {
                 + DuoParts.dots(center: c, radius: R, style: style,
                                 lights: [DotLight(on: true), DotLight(on: true), DotLight(on: true), DotLight(on: false)])
 
+        case .scenes:
+            return [.symbol("square.stack.3d.up.fill", rect: box)]
         case .metrics:
             // 一个读数圆环：底部开口小一些，像仪表。
             let R = g * 0.45

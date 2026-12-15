@@ -44,14 +44,20 @@ enum MenuBarIcon {
     }
 
     static func image(for state: IconState, scale: CGFloat = 1, embeddedPercent: Int? = nil,
-                      embeddedPercentProgress: CGFloat = 0) -> NSImage {
-        let colorful = state.hasTint
+                      embeddedPercentProgress: CGFloat = 0, motion: IconMotion.Frame = .init()) -> NSImage {
+        let colorful = state.hasTint || motion.hasTint
         let metrics = metrics(scale: scale)
         let image = NSImage(size: metrics.size, flipped: true) { _ in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
-            let marks = DuoParts.combined(state, center: metrics.center, radius: metrics.radius, style: metrics.style,
-                                           embeddedPercent: embeddedPercent,
-                                           embeddedPercentProgress: embeddedPercentProgress)
+            func parts(_ sample: IconState, _ slot: Slot?) -> [DuoMark] {
+                DuoParts.combined(sample, center: metrics.center, radius: metrics.radius, style: metrics.style,
+                                  embeddedPercent: embeddedPercent, embeddedPercentProgress: embeddedPercentProgress,
+                                  only: slot, motion: motion)
+            }
+            let marks: [DuoMark] = motion.layers.isEmpty ? parts(state, nil) : Slot.allCases.flatMap { slot in
+                guard let layers = motion.layers[slot] else { return parts(state, slot) }
+                return layers.map { DuoMark.layer(alpha: $0.opacity, parts($0.state, slot)) }
+            }
             if colorful {
                 CGMarkRenderer.draw(marks, in: cg, ink: inkColor(), colorful: true)
             } else {

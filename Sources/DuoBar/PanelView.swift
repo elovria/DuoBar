@@ -17,6 +17,8 @@ struct PanelView: View {
     var previewTab: PanelTab?
     /// 仅用于渲染预览：固定的拆分进度，0 是合体，1 是拆开。
     var previewSplit: CGFloat?
+    var previewExtra: PanelExtra?
+    @State private var selectedExtra: PanelExtra?
     @State private var selectedTab: PanelTab?
     @State private var split = false
     /// 收着时稍微缩小：打开时从菜单栏方向放大出来，收起时再缩回去。
@@ -24,10 +26,15 @@ struct PanelView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var tab: PanelTab? { previewTab ?? selectedTab }
+    private var extra: PanelExtra? { previewExtra ?? selectedExtra }
+    private var showingPeek: Bool { model.peeking && tab == nil && extra == nil }
+    private var detailTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -8))
+    }
 
     private var splitProgress: CGFloat {
         if let previewSplit { return previewSplit }
-        if previewTab != nil { return 1 }
+        if previewTab != nil || previewExtra != nil { return 1 }
         return split ? 1 : 0
     }
 
@@ -36,6 +43,10 @@ struct PanelView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Self.floating ? 8 : 0) {
             PanelTiles(model: model, progress: splitProgress, selected: tab, onSelect: toggle)
+                .opacity(showingPeek ? 0 : 1)
+                .accessibilityHidden(showingPeek)
+                .allowsHitTesting(!showingPeek)
+                .overlay { if showingPeek { PeekReadings(model: model) } }
                 .padding(.horizontal, Self.floating ? 0 : 10)
                 .padding(.top, Self.floating ? 0 : 10)
                 .padding(.bottom, Self.floating ? 0 : 4)
@@ -44,7 +55,16 @@ struct PanelView: View {
                 detail(tab)
                     .panelCard()
                     .padding(.top, Self.floating ? 0 : 4)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
+                    .transition(detailTransition)
+            } else if let extra {
+                Group {
+                    switch extra {
+                    case .scenes: ScenePickerPanel(model: model)
+                    case .recent: RecentChangesPanel(model: model)
+                    }
+                }
+                .panelCard()
+                .transition(detailTransition)
             }
             if let release = model.availableUpdate {
                 if !Self.floating { MenuDivider() }
@@ -52,13 +72,10 @@ struct PanelView: View {
                     .panelCard()
             }
             // 只有一整块底板时，按钮和上面的内容之间隔一条线；每块各自是玻璃时靠间距分开。
-            if !Self.floating, tab != nil || model.availableUpdate != nil {
+            if !Self.floating, tab != nil || extra != nil || model.availableUpdate != nil {
                 MenuDivider()
             }
-            HStack(spacing: 8) {
-                CapsuleButton(title: "设置", symbol: "gearshape", help: "打开 DuoBar 设置") { model.openSettings() }
-                CapsuleButton(title: "退出", symbol: "power", help: "退出 DuoBar") { NSApp.terminate(nil) }
-            }
+            footer
             .padding(.horizontal, Self.floating ? 0 : 10)
             .padding(.top, Self.floating ? 0 : 4)
         }
@@ -67,7 +84,12 @@ struct PanelView: View {
         .padding(.top, Self.floating ? MenuPanelController.floatingTopInset : 0)
         .padding(.bottom, Self.floating ? MenuPanelController.floatingInset : 10)
         .frame(width: MenuMetrics.width, alignment: .top)
-        .scaleEffect(animates && shrunk && !reduceMotion ? 0.95 : 1, anchor: .top)
+        .scaleEffect(animates && shrunk && !reduceMotion ? 0.975 : 1, anchor: .topLeading)
+        .onChange(of: model.layout) {
+            guard animates else { return }
+            selectedTab = nil
+            model.focusedDot = nil
+        }
         .onChange(of: model.panelVisible, initial: true) { _, visible in
             guard animates else { return }
             if visible {
@@ -78,6 +100,7 @@ struct PanelView: View {
                 transaction.disablesAnimations = true
                 withTransaction(transaction) {
                     selectedTab = nil
+                    selectedExtra = nil
                     split = false
                     shrunk = true
                 }
@@ -100,6 +123,25 @@ struct PanelView: View {
         }
     }
 
+    private var footer: some View {
+        let name = model.sceneBook.current.name
+        return HStack(spacing: 7) {
+            CapsuleButton(title: name.count <= 4 ? name : "场景", symbol: "square.stack.3d.up",
+                          help: "切换场景，当前为\(name)", selected: extra == .scenes) { toggleExtra(.scenes) }
+                .accessibilityLabel("切换场景，当前为\(name)")
+                .accessibilityIdentifier("panel.scenes")
+            CapsuleButton(title: "最近变化", symbol: "clock.arrow.circlepath",
+                          help: "查看最近三次状态变化", selected: extra == .recent) { toggleExtra(.recent) }
+                .accessibilityIdentifier("panel.recent")
+            CapsuleButton(title: "设置", symbol: "gearshape", help: "打开 DuoBar 设置") { model.openSettings() }
+                .labelStyle(.iconOnly)
+                .frame(width: 36)
+            CapsuleButton(title: "退出", symbol: "power", help: "退出 DuoBar") { NSApp.terminate(nil) }
+                .labelStyle(.iconOnly)
+                .frame(width: 36)
+        }
+    }
+
     private var showsWiFiControls: Bool {
         model.showWiFiControls && model.network.hasWiFiHardware
     }
@@ -119,7 +161,7 @@ struct PanelView: View {
     }
 
     /// 预览（设置窗口里、开发截图）固定样子，不播放打开和收起的动画。
-    private var animates: Bool { previewTab == nil && previewSplit == nil }
+    private var animates: Bool { previewTab == nil && previewSplit == nil && previewExtra == nil }
 
     /// 打开：胶囊从一个拆成几个，整个面板从菜单栏方向放大出来。
     private func appear() {
@@ -128,11 +170,13 @@ struct PanelView: View {
             shrunk = false
             return
         }
-        withAnimation(.spring(duration: 0.65, bounce: 0.2).delay(0.05)) { split = true }
-        withAnimation(.spring(duration: 0.35, bounce: 0.15)) { shrunk = false }
+        withAnimation(.spring(duration: 0.24, bounce: 0.08)) {
+            split = true
+            shrunk = false
+        }
     }
 
-    /// 收起：和打开反过来，胶囊合回一个（展开了详情时那个胶囊滑回顶部），整个面板缩回菜单栏方向，
+    /// 首页胶囊合拢，详情页的标题留在原位，整个面板缩回菜单栏方向，
     /// 窗口同时淡出（见 MenuPanelController.close）。
     private func disappear() {
         guard !reduceMotion else { return }
@@ -143,8 +187,16 @@ struct PanelView: View {
     }
 
     private func toggle(_ target: PanelTab) {
-        withAnimation(.snappy(duration: 0.3)) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+            selectedExtra = nil
             selectedTab = selectedTab == target ? nil : target
+        }
+    }
+
+    private func toggleExtra(_ target: PanelExtra) {
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) {
+            selectedTab = nil
+            selectedExtra = selectedExtra == target ? nil : target
         }
     }
 
@@ -161,7 +213,7 @@ struct PanelView: View {
             case .metric(.battery): BatteryDetail(model: model)
             case .metric(.volume): VolumeDetail(model: model)
             case let .metric(kind): metricDetail(kind)
-            case .indicators: indicatorDetail
+            case .indicators: IndicatorLegend(model: model)
             case nil: EmptyView()
             }
         }
@@ -222,19 +274,6 @@ struct PanelView: View {
         }
     }
 
-    private var indicatorDetail: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MenuTitleRow(title: "指示灯") { EmptyView() }
-            ForEach(Array(model.layout.indicators.enumerated()), id: \.offset) { _, kind in
-                if let kind {
-                    IndicatorRow(model: model, kind: kind)
-                }
-            }
-            MenuDivider()
-            MenuItem(title: "选择显示哪些指示灯…") { model.openSettings(page: .indicators) }
-        }
-    }
-
     // MARK: - 更新
 
     private func updateRow(_ release: ReleaseInfo) -> some View {
@@ -278,7 +317,7 @@ struct PanelView: View {
 
 /// 指示灯的一行：点整行打开对应的设置（VPN 打开 VPN 设置，内存紧张打开活动监视器）；
 /// Wi-Fi 和静音在右边另有开关，可以直接开关。
-private struct IndicatorRow: View {
+struct IndicatorControlRow: View {
     let model: AppModel
     let kind: IndicatorKind
 
@@ -329,7 +368,7 @@ private struct IndicatorRow: View {
             .toggleStyle(.switch)
             .controlSize(.small)
             .labelsHidden()
-            .disabled(model.wifiSwitching)
+            .disabled(model.wifiSwitching || model.joiningSSID != nil)
         } else if kind == .muted {
             Toggle("静音", isOn: Binding(
                 get: { model.indicatorStates[.muted] == true },

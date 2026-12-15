@@ -3,13 +3,14 @@ import SwiftUI
 
 /// 设置窗口左侧的分页。
 enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
-    case icon, metrics, indicators, menuBar, updates, general
+    case icon, scenes, metrics, indicators, menuBar, updates, general
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .icon: "图标"
+        case .scenes: "场景"
         case .metrics: "状态"
         case .indicators: "指示灯"
         case .menuBar: "菜单栏"
@@ -22,6 +23,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
     var color: Color {
         switch self {
         case .icon: .blue
+        case .scenes: .teal
         case .metrics: .green
         case .indicators: .orange
         case .menuBar: .purple
@@ -79,6 +81,7 @@ struct SettingsRoot: View {
     private var content: some View {
         switch page {
         case .icon: IconSettingsPage(model: model)
+        case .scenes: SceneSettingsPage(model: model)
         case .metrics: MetricsSettingsPage(model: model)
         case .indicators: IndicatorsSettingsPage(model: model)
         case .menuBar: MenuBarSettingsPage(model: model)

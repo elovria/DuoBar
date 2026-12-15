@@ -325,6 +325,7 @@ struct CapsuleButton: View {
     var title: String
     var symbol: String
     var help: String?
+    var selected = false
     var action: () -> Void
     @State private var hovering = false
 
@@ -332,12 +333,16 @@ struct CapsuleButton: View {
         Button(action: action) {
             Label(title, systemImage: symbol)
                 .font(.system(size: 13, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.88)
+                .foregroundStyle(selected ? Color.accentColor : .primary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 36)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .modifier(TileBackground(hovering: hovering, reveal: 1))
+        .modifier(TileBackground(hovering: hovering || selected, reveal: 1))
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .help(help ?? "")

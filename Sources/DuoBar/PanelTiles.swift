@@ -16,6 +16,7 @@ struct PanelTiles: View {
     /// 高度跟着拆分进度变：合起来时只有一个胶囊高，拆开时往下长出其他胶囊。
     /// 设置里的预览用；面板打开时窗口已经按拆开后的大小定好，不用。
     var shrinksWhenMerged = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 从上到下：外圈、中间、底部圆点。
     private static let slotOrder: [Slot] = [.ring, .center, .dots]
@@ -32,7 +33,7 @@ struct PanelTiles: View {
                                    step: ModuleTile<EmptyView>.height + Self.spacing) { reveal, progress in
                             tile(item, reveal: reveal, progress: progress)
                         }
-                        .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
                     }
                 }
             }
@@ -87,9 +88,11 @@ struct PanelTiles: View {
                            action: { onSelect?(item) }) {
                     DuoPartGlyph(slot: slot, state: model.iconState, progress: progress,
                                  color: info.active ? Color.fixedLight(info.tint ?? .accentColor) : .primary,
-                                 onWhite: info.active)
+                                 onWhite: info.active, focusedDot: model.focusedDot)
                         .frame(width: 36, height: 36)
                 }
+                .id(content)
+                .transition(.opacity)
             }
         }
     }

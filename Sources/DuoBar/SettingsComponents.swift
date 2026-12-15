@@ -44,13 +44,14 @@ struct IndicatorBadge: View {
     let kind: IndicatorKind
     let on: Bool
     var size: CGFloat = 30
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         IconBadge(color: kind.tint?.color ?? .gray, size: size, dimmed: !on) {
             IndicatorIcon(kind: kind, size: size * 0.55)
         }
-        .symbolEffect(.bounce, value: on)
-        .animation(.easeInOut(duration: 0.25), value: on)
+        .symbolEffect(.bounce, value: reduceMotion ? false : on)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: on)
     }
 }
 

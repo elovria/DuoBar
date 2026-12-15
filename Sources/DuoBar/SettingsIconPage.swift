@@ -8,8 +8,16 @@ struct IconSettingsPage: View {
     var body: some View {
         Section {
             IconPreview(model: model)
+            Picker("正在编辑", selection: Binding(
+                get: { model.sceneBook.current.id },
+                set: { model.chooseScene($0) }
+            )) {
+                ForEach(model.sceneBook.scenes) { scene in
+                    Text(scene.name).tag(scene.id)
+                }
+            }
         } footer: {
-            SectionNote("点左边的胶囊，预览打开面板时的拆分动画。")
+            SectionNote("点胶囊慢放拆分动画。下方修改会自动存入所选场景。")
         }
 
         Section {
@@ -40,6 +48,12 @@ struct IconSettingsPage: View {
 
         Section {
             sizeRow
+            Toggle("自动适应较矮的菜单栏", isOn: $model.fitMenuBar)
+            if model.effectiveIconScale < model.iconScale {
+                Text("当前显示 \(Int((model.effectiveIconScale * 100).rounded()))%，断开较矮的外接屏后恢复偏好。")
+                    .foregroundStyle(.secondary)
+                    .font(.callout)
+            }
             if let warning = iconSizeWarning {
                 Label {
                     Text(warning)
@@ -133,8 +147,8 @@ struct IconSettingsPage: View {
 
     /// 图标比某块屏幕的菜单栏还高时提醒：外接显示器的菜单栏通常比刘海屏矮。
     private var iconSizeWarning: String? {
-        guard let bar = MenuBarIcon.smallestMenuBarHeight() else { return nil }
-        let icon = MenuBarIcon.metrics(scale: model.iconScale).contentHeight
+        guard let bar = model.menuBarHeight else { return nil }
+        let icon = MenuBarIcon.metrics(scale: model.effectiveIconScale).contentHeight
         guard icon > bar else { return nil }
         return "有屏幕的菜单栏只有 \(Int(bar)) 点高，图标超出的部分会被裁掉。"
     }
@@ -193,7 +207,7 @@ private struct IconPreview: View {
     private var menuBars: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach([false, true], id: \.self) { dark in
-                MenuBarMock(state: model.iconState, scale: CGFloat(model.iconScale),
+                MenuBarMock(state: model.iconState, scale: CGFloat(model.effectiveIconScale),
                             percentTitle: model.percentTitle,
                             embeddedPercent: embeddedPercent,
                             embeddedProgress: model.percentMode == .onRing ? 1 : 0,
@@ -211,7 +225,7 @@ private struct IconPreview: View {
             return
         }
         demo = Task { @MainActor in
-            // 和面板打开时的弹簧一样。
+            // 设置里慢放，方便辨认每个部件如何拆分。
             withAnimation(.spring(duration: 0.65, bounce: 0.2)) { split = true }
             try? await Task.sleep(for: .seconds(2.2))
             guard !Task.isCancelled else { return }

@@ -13,7 +13,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
     var onClose: (() -> Void)?
 
     /// 收起动画的时长，和 PanelView 里合拢胶囊的动画一致。
-    static let closeDuration: TimeInterval = 0.3
+    static let closeDuration: TimeInterval = 0.14
 
     private let panel = MenuPanel(contentRect: NSRect(x: 0, y: 0, width: MenuMetrics.width, height: 100),
                                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -22,6 +22,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
     private let fixedAppearance: NSAppearance?
     private weak var anchor: NSStatusBarButton?
     private var closing = false
+    private var closeGeneration = 0
     private var outsideClickMonitor: Any?
     private var localClickMonitor: Any?
 
@@ -65,6 +66,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
         panel.appearance = fixedAppearance ?? Self.menuBarAppearance(of: button)
         // 收起动画还没播完又被打开：从当前的样子直接恢复，不再从透明开始。
         let reopening = closing && panel.isVisible
+        closeGeneration += 1
         closing = false
         onShow?()
         host.layoutSubtreeIfNeeded()
@@ -74,7 +76,8 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
         }
         panel.makeKeyAndOrderFront(nil)
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = reopening ? 0.2 : 0.12
+            context.duration = reopening ? 0.1 : 0.12
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 1
         }
         installMonitors()
@@ -85,18 +88,20 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
         Self.log.notice("收起面板：\(reason, privacy: .public)")
         lastCloseTime = ProcessInfo.processInfo.systemUptime
         closing = true
+        closeGeneration += 1
+        let generation = closeGeneration
         removeMonitors()
         onWillClose?()
-        // 胶囊合拢、面板缩小的同时淡出；淡出先慢后快，合拢的过程看得见。
+        // 快速淡出。连续开关时，只有最近一次关闭的回调有权隐藏窗口。
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         NSAnimationContext.runAnimationGroup { context in
             context.duration = reduceMotion ? 0.12 : Self.closeDuration
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             panel.animator().alphaValue = 0
         } completionHandler: { [weak self] in
             MainActor.assumeIsolated {
                 // 淡出期间又被打开了，就不再收起。
-                guard let self, self.closing else { return }
+                guard let self, self.closing, self.closeGeneration == generation else { return }
                 self.panel.orderOut(nil)
                 self.closing = false
                 self.onClose?()
@@ -134,7 +139,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
 
     /// 内容变高变矮时跟着改大小，顶边不动。
     private func fitToContent() {
-        guard panel.isVisible else { return }
+        guard panel.isVisible, !closing else { return }
         let target = frame(for: host.fittingSize)
         guard target != panel.frame else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -142,7 +147,7 @@ final class MenuPanelController: NSObject, NSWindowDelegate {
             return
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.22
+            context.duration = 0.18
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             panel.animator().setFrame(target, display: true)
         }

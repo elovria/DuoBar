@@ -4,7 +4,7 @@ import SwiftUI
 ///
 /// 打开面板时几个胶囊叠在同一个位置，三部分拼成完整的三合一图标（progress = 0）；
 /// 胶囊滑开的同时各部分变成自己单独的样子（progress = 1）：
-/// 电量的圆环变成电池，其他外圈状态变成小圆环，中间内容不变，圆点排成 2×2（指示灯）或信号格（档位）。
+/// 电量的圆环变成电池，其他外圈状态变成小圆环，中间内容不变，圆点变成浅弧（指示灯）或信号格（档位）。
 struct DuoPartGlyph: View {
     var slot: Slot
     var state: IconState
@@ -13,10 +13,11 @@ struct DuoPartGlyph: View {
     var color: Color
     /// 画在白色圆底上：带颜色的部分取浅色外观下的固定颜色，否则在深色模式下会被冲淡。
     var onWhite: Bool
+    var focusedDot: Int?
 
     var body: some View {
         Canvas { context, size in
-            let layout = TilePartLayout(state: state, center: CGPoint(x: size.width / 2, y: size.height / 2))
+            let layout = TilePartLayout(state: state, center: CGPoint(x: size.width / 2, y: size.height / 2), focusedDot: focusedDot)
             context.draw(layout.marks(slot, at: progress), color: color,
                          tint: onWhite ? { Color.fixedLight($0.color) } : { $0.color })
         }
@@ -29,6 +30,7 @@ struct TilePartLayout {
     var state: IconState
     var center: CGPoint
     var style = DuoStyle.reference
+    var focusedDot: Int?
 
     /// 合体时三合一图标的圆环半径，整个图标刚好放进圆形图标里。
     static let comboRadius: CGFloat = 11
@@ -37,9 +39,8 @@ struct TilePartLayout {
     static let batteryLine: CGFloat = 1.5
     static let gaugeRadius: CGFloat = 9
     static let centerRadius: CGFloat = 15
-    /// 2×2 圆点离中心的距离和半径。
-    static let gridStep: CGFloat = 4.6
-    static let gridDot: CGFloat = 3.1
+    /// 略微弯曲的四个点和下方图例保持同一阅读顺序。
+    static let gridDot: CGFloat = 2.55
     static let barWidth: CGFloat = 3
     static let barGap: CGFloat = 2
     static let barHeights: [CGFloat] = [5, 8, 11, 14]
@@ -140,21 +141,27 @@ struct TilePartLayout {
         return marks
     }
 
-    // MARK: 圆点 → 2×2
+    // MARK: 圆点 → 四点图例
 
-    /// 左边两个点去左列，右边两个去右列，移动路线不交叉。
     private static let gridOffsets: [CGPoint] = [
-        CGPoint(x: -1, y: -1), CGPoint(x: -1, y: 1), CGPoint(x: 1, y: 1), CGPoint(x: 1, y: -1),
+        CGPoint(x: -10.2, y: -1.2), CGPoint(x: -3.4, y: 1.2),
+        CGPoint(x: 3.4, y: 1.2), CGPoint(x: 10.2, y: -1.2),
     ]
 
     private func grid(_ dots: DotsPart, _ p: CGFloat) -> [DuoMark] {
         dots.lights.prefix(4).enumerated().flatMap { index, light -> [DuoMark] in
             guard let light else { return [] }
             let offset = Self.gridOffsets[index]
-            let end = CGPoint(x: center.x + offset.x * Self.gridStep, y: center.y + offset.y * Self.gridStep)
-            let radius = max(lerp(dotStartRadius, Self.gridDot, p), 0.3)
-            let mark = DuoMark.fill(DuoParts.dot(at: lerp(dotStart(index), end, p), radius: radius))
-            return light.on ? DuoMark.withTint(light.tint, [mark]) : [.layer(alpha: style.dimAlpha + 0.1, [mark])]
+            let end = CGPoint(x: center.x + offset.x, y: center.y + offset.y)
+            let focus = focusedDot == index
+            let radius = max(lerp(dotStartRadius, Self.gridDot, p), 0.3) * (focus ? 1.22 : 1)
+            let location = lerp(dotStart(index), end, p)
+            if focus && !light.on {
+                return [.stroke(DuoParts.dot(at: location, radius: radius * 0.78), width: radius * 0.44)]
+            }
+            let mark = DuoMark.fill(DuoParts.dot(at: location, radius: radius))
+            let marks: [DuoMark] = light.on ? DuoMark.withTint(light.tint, [mark]) : [.layer(alpha: style.dimAlpha + 0.1, [mark])]
+            return focusedDot == nil || focus ? marks : [.layer(alpha: 0.52, marks)]
         }
     }
 

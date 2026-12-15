@@ -247,11 +247,20 @@ enum DuoParts {
     }
 
     /// 4 个圆点；空着的位置不画，亮的点可以带颜色。
-    static func dots(center: CGPoint, radius R: CGFloat, style: DuoStyle, lights: [DotLight?]) -> [DuoMark] {
-        zip(DuoSpec.dotDegrees, lights).flatMap { degrees, light -> [DuoMark] in
+    static func dots(center: CGPoint, radius R: CGFloat, style: DuoStyle, lights: [DotLight?],
+                     motion: IconMotion.Frame = .init()) -> [DuoMark] {
+        lights.prefix(DuoSpec.dotDegrees.count).enumerated().flatMap { index, light -> [DuoMark] in
             guard let light else { return [] }
-            let mark = DuoMark.fill(dot(at: polar(center, R, degrees), radius: style.dotRadius * R))
-            return light.on ? DuoMark.withTint(light.tint, [mark]) : [.layer(alpha: style.dimAlpha, [mark])]
+            let point = polar(center, R, DuoSpec.dotDegrees[index])
+            let radius = style.dotRadius * R * motion.scale(at: index)
+            let path = dot(at: point, radius: radius)
+            if motion.focusedDot == index, !light.on {
+                // 熄灭的灯用空心圈标记位置，避免高亮被理解成已开启。
+                return [.stroke(dot(at: point, radius: radius * 0.76), width: radius * 0.48)]
+            }
+            let mark = DuoMark.fill(path)
+            let marks: [DuoMark] = light.on ? DuoMark.withTint(light.tint, [mark]) : [.layer(alpha: style.dimAlpha, [mark])]
+            return motion.focusedDot == nil || motion.focusedDot == index ? marks : [.layer(alpha: 0.46, marks)]
         }
     }
 
@@ -405,11 +414,12 @@ enum DuoParts {
 
     /// 完整的三合一图标。
     static func combined(_ state: IconState, center: CGPoint, radius R: CGFloat, style: DuoStyle,
-                         embeddedPercent: Int? = nil, embeddedPercentProgress rawProgress: CGFloat = 0) -> [DuoMark] {
+                         embeddedPercent: Int? = nil, embeddedPercentProgress rawProgress: CGFloat = 0,
+                         only slot: Slot? = nil, motion: IconMotion.Frame = .init()) -> [DuoMark] {
         let progress = embeddedPercent == nil ? 0 : min(max(rawProgress, 0), 1)
         let percent = embeddedPercent.map(TopPercent.init)
         var marks: [DuoMark] = []
-        if let ring = state.ring {
+        if let ring = state.ring, slot == nil || slot == .ring {
             let powerGap = ring.power != nil && ring.power != .battery ? DuoSpec.topGapFraction : 0
             let percentGap = percent?.gapFraction(lineWidth: style.ringWidth) ?? powerGap
             // 开口先快后慢，比数字先让出位置，数字升上来的过程中也碰不到圆环。
@@ -425,13 +435,13 @@ enum DuoParts {
                                  DuoMark.withTint(ring.tint, powerSymbol(power, center: center, radius: R)))]
             }
         }
-        if let part = state.center {
+        if let part = state.center, slot == nil || slot == .center {
             marks += centerContent(part, center: center, radius: R, style: style, roomy: state.ring == nil ? 1 : 0)
         }
-        if let part = state.dots {
-            marks += dots(center: center, radius: R, style: style, lights: part.lights)
+        if let part = state.dots, slot == nil || slot == .dots {
+            marks += dots(center: center, radius: R, style: style, lights: part.lights, motion: motion)
         }
-        if let percent, state.ring != nil {
+        if let percent, state.ring != nil, slot == nil || slot == .ring {
             marks += percent.marks(progress: progress, center: center, radius: R)
         }
         return marks

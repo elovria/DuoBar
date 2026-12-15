@@ -8,6 +8,11 @@ final class StatusController: NSObject {
     private var statusItem: NSStatusItem
     private let panel: MenuPanelController
     private let settings: SettingsWindowController
+    private var iconMotion = IconMotion()
+    private var iconAnimationTask: Task<Void, Never>?
+    private var peekTask: Task<Void, Never>?
+    private var hoveringButton = false
+    private var lastPeek = false
     private var percentAnimationTask: Task<Void, Never>?
     private var embeddedPercentProgress: CGFloat = 0
     private var embeddedPercentTarget: CGFloat = 0
@@ -29,9 +34,16 @@ final class StatusController: NSObject {
             }
             model?.panelClosing = false
             model?.panelVisible = true
+            self?.trackOptionIfNeeded()
         }
-        panel.onWillClose = { [weak model] in model?.panelClosing = true }
-        panel.onClose = { [weak model] in model?.panelVisible = false }
+        panel.onWillClose = { [weak model, weak self] in
+            model?.panelClosing = true
+            self?.trackOptionIfNeeded()
+        }
+        panel.onClose = { [weak model, weak self] in
+            model?.panelVisible = false
+            self?.trackOptionIfNeeded()
+        }
         model.onIconChange = { [weak self] in self?.updateButton() }
         model.onOpenSettings = { [weak self] in
             self?.panel.close()
@@ -41,6 +53,10 @@ final class StatusController: NSObject {
             self?.panel.close()
         }
         configureButton()
+        NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(accessibilityChanged),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
     }
 
     private static func makeStatusItem() -> NSStatusItem {
@@ -51,6 +67,8 @@ final class StatusController: NSObject {
 
     private func configureButton() {
         guard let button = statusItem.button else { return }
+        button.addTrackingArea(NSTrackingArea(rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
         button.target = self
         button.action = #selector(togglePanel(_:))
         // 和控制中心一样，按下就开关面板。
@@ -62,17 +80,78 @@ final class StatusController: NSObject {
         updateButton()
     }
 
+    @objc private func screenChanged() {
+        model.updateMenuBarHeight(MenuBarIcon.smallestMenuBarHeight())
+        if let screen = statusItem.button?.window?.screen {
+            model.panelHeightLimit = screen.visibleFrame.height - 16
+        }
+        hoveringButton = false
+        trackOptionIfNeeded()
+    }
+
+    @objc private func accessibilityChanged() {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            percentAnimationTask?.cancel()
+            embeddedPercentProgress = embeddedPercentTarget
+        }
+        updateButton()
+    }
+
+    @objc(mouseEntered:) private func entered(_ event: NSEvent) {
+        hoveringButton = true
+        trackOptionIfNeeded()
+    }
+
+    @objc(mouseExited:) private func exited(_ event: NSEvent) {
+        hoveringButton = false
+        trackOptionIfNeeded()
+    }
+
+    /// 仅在指针停在本图标或面板打开时读取修饰键位，不监听全局键盘事件。
+    private var watchesOption: Bool {
+        model.enablePeek && (hoveringButton || (model.panelVisible && !model.panelClosing))
+    }
+
+    private func trackOptionIfNeeded() {
+        peekTask?.cancel()
+        peekTask = nil
+        guard watchesOption else {
+            model.setPeek(false)
+            return
+        }
+        model.setPeek(NSEvent.modifierFlags.contains(.option))
+        peekTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(40), tolerance: .milliseconds(8))
+                guard !Task.isCancelled, let self, self.watchesOption else { return }
+                self.model.setPeek(NSEvent.modifierFlags.contains(.option))
+            }
+        }
+    }
+
     /// 开发用：打印图标在屏幕上的位置。
     var statusItemFrame: NSRect {
         statusItem.button?.window?.frame ?? .zero
     }
 
     func updateButton() {
-        let state = model.iconState
+        let state = model.menuIconState
+        let now = ProcessInfo.processInfo.systemUptime
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let instant = reduced || model.peeking || lastPeek != model.peeking
+        lastPeek = model.peeking
+        iconMotion.update(state, now: now, animated: !instant)
+        if instant {
+            iconAnimationTask?.cancel()
+            iconAnimationTask = nil
+        } else if iconMotion.frame(at: now).inFlight {
+            animateIcon()
+        }
         let availablePercent = model.battery.hasBattery && state.ring != nil ? model.battery.percent : nil
         let target: CGFloat = model.percentMode == .onRing && availablePercent != nil ? 1 : 0
 
-        if !percentStyleInitialized {
+        if !percentStyleInitialized || instant {
+            percentAnimationTask?.cancel()
             percentStyleInitialized = true
             embeddedPercentProgress = target
             embeddedPercentTarget = target
@@ -83,13 +162,31 @@ final class StatusController: NSObject {
         renderButton(state: state, availablePercent: availablePercent)
     }
 
+    private func animateIcon() {
+        guard iconAnimationTask == nil else { return }
+        iconAnimationTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(16))
+                guard let self, !Task.isCancelled else { return }
+                let running = self.iconMotion.frame(at: ProcessInfo.processInfo.systemUptime).inFlight
+                self.renderButton()
+                if !running {
+                    self.iconAnimationTask = nil
+                    return
+                }
+            }
+        }
+    }
+
     private func renderButton(state: IconState? = nil, availablePercent: Int? = nil) {
         guard let button = statusItem.button else { return }
-        let state = state ?? model.iconState
+        let state = state ?? model.menuIconState
         let percent = availablePercent ?? (model.battery.hasBattery && state.ring != nil ? model.battery.percent : nil)
-        button.image = MenuBarIcon.image(for: state, scale: CGFloat(model.iconScale),
+        var motion = iconMotion.frame(at: ProcessInfo.processInfo.systemUptime)
+        motion.focusedDot = !model.peeking && model.layout.usesIndicators ? model.focusedDot : nil
+        button.image = MenuBarIcon.image(for: state, scale: CGFloat(model.effectiveIconScale),
                                          embeddedPercent: percent,
-                                         embeddedPercentProgress: embeddedPercentProgress)
+                                         embeddedPercentProgress: embeddedPercentProgress, motion: motion)
 
         // 从圆环样式切回左侧文字时，等圆环收拢后再显示文字，避免两个数字短暂重叠。
         let hidesTitle = embeddedPercentTarget > 0 || embeddedPercentProgress > 0.001
@@ -98,8 +195,12 @@ final class StatusController: NSObject {
             button.title = title
             button.imagePosition = title.isEmpty ? .imageOnly : .imageTrailing
         }
-        button.toolTip = model.accessibilitySummary
-        button.setAccessibilityLabel(model.accessibilitySummary)
+        let summary = model.accessibilitySummary
+        let tip = model.enablePeek && !model.peeking ? summary + "\n按住 ⌥ 临时查看" : summary
+        if button.toolTip != tip {
+            button.toolTip = tip
+            button.setAccessibilityLabel(summary)
+        }
     }
 
     /// 约 0.34 秒的临界阻尼过渡；重新切换时从当前画面继续，不会跳回起点。
