@@ -1,5 +1,11 @@
 # DuoBar 项目进度
 
+## 2026-12-16 · 发布 DuoBar 1.6.0
+
+- [DuoBar 1.6.0（11）](https://github.com/elovria/DuoBar/releases/tag/v1.6.0) 已正式发布，GitHub 列为 Latest。远端标签 `v1.6.0` 与本地均指向 `ccbe3c3`。本次收尾仅更新发布记录。
+- 28 项测试全部通过。公开下载的 `DuoBar-1.6.0-arm64.dmg` 为 1,496,064 字节，与本地试用包逐字节一致。镜像校验、签名和应用内容比对通过。SHA-256 为 `0338ab9c96bb38eebffe71e428ebe45c04f35fb700a90ba39bdf7d5a4843b36f`。
+- 使用 1.4.2 和 1.6.0 标签中的更新代码分别访问旧仓库地址和新地址。两者均从公开接口获取 1.6.0，下载并校验成功。旧版识别到新版，当前版本不重复提示。旧版安装代码在隔离的测试应用上完成替换，结果与本机安装版一致。未重启日常使用的应用。
+
 ## 2026-12-16 · 同步 GitHub 主分支
 
 - 1.6.0（11）试用通过后，已将六个提交从 `c8a7af9` 快进推送至 `c8fcf63`。从 [GitHub 主分支](https://github.com/elovria/DuoBar/tree/main) 回读的完整提交号与本地一致。根据 GitHub 返回的迁移提示，已把本地 `origin` 更新为 `https://github.com/elovria/DuoBar.git`，并再次核对了同一提交。
