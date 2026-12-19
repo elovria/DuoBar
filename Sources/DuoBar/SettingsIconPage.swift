@@ -4,6 +4,7 @@ import SwiftUI
 struct IconSettingsPage: View {
     @Bindable var model: AppModel
     @State private var dropTarget: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Section {
@@ -80,12 +81,27 @@ struct IconSettingsPage: View {
             }
             Toggle("接着电源时显示绿色", isOn: $model.chargingGreen)
                 .disabled(!model.batteryColors)
+            LabeledContent {
+                HStack {
+                    Button("预览") { model.onPreviewPlugIn?() }
+                        .disabled(!model.canAnimatePlugIn || reduceMotion)
+                        .accessibilityLabel("在菜单栏预览接电动画")
+                        .accessibilityIdentifier("settings.previewPlugIn")
+                    Toggle("菜单栏接电动画", isOn: $model.menuPlugInAnimation)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .accessibilityIdentifier("settings.menuPlugInAnimation")
+                }
+            } label: {
+                Text("菜单栏接电动画")
+                Text("外圈显示电量时，接入电源会在菜单栏图标上播放一次。")
+            }
             Toggle(isOn: $model.indicatorColors) {
                 Text("指示灯亮起时用各自的颜色")
                 Text("比如蓝牙蓝色、麦克风橙色、静音红色。")
             }
         } header: {
-            Text("颜色")
+            Text("颜色与动画")
         } footer: {
             SectionNote("图标带颜色时，DuoBar 会按菜单栏的深浅自己选择黑色或白色。")
         }

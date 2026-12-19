@@ -232,6 +232,11 @@ final class AppModel {
         didSet { save(chargingGreen, Keys.chargingGreen) }
     }
 
+    /// 从电池供电切到外接电源时，在菜单栏播放一次接电动画。
+    var menuPlugInAnimation: Bool {
+        didSet { save(menuPlugInAnimation, Keys.menuPlugInAnimation) }
+    }
+
     /// 指示灯亮起时用各自的颜色。
     var indicatorColors: Bool {
         didSet { save(indicatorColors, Keys.indicatorColors) }
@@ -364,6 +369,7 @@ final class AppModel {
 
     /// 菜单栏图标需要重画时调用。
     @ObservationIgnored var onIconChange: (() -> Void)?
+    @ObservationIgnored var onPreviewPlugIn: (() -> Void)?
     @ObservationIgnored var onOpenSettings: (() -> Void)?
     /// 正在等用户输入密码的网络：面板里这个网络下面会展开密码框。
     private(set) var passwordPromptSSID: String?
@@ -408,6 +414,7 @@ final class AppModel {
         static let fitMenuBar = "fitMenuBar"
         static let batteryColors = "batteryColors"
         static let chargingGreen = "chargingGreen"
+        static let menuPlugInAnimation = "menuPlugInAnimation"
         static let indicatorColors = "indicatorColors"
         static let iconScale = "iconScale"
         static let showWiFiControls = "showWiFiControls"
@@ -434,6 +441,7 @@ final class AppModel {
         menuBarHeight = MenuBarIcon.smallestMenuBarHeight()
         batteryColors = defaults.object(forKey: Keys.batteryColors) as? Bool ?? true
         chargingGreen = defaults.object(forKey: Keys.chargingGreen) as? Bool ?? true
+        menuPlugInAnimation = defaults.object(forKey: Keys.menuPlugInAnimation) as? Bool ?? true
         indicatorColors = defaults.object(forKey: Keys.indicatorColors) as? Bool ?? true
         let range = MenuBarIcon.scaleRange
         iconScale = min(max(defaults.object(forKey: Keys.iconScale) as? Double ?? 1, range.lowerBound), range.upperBound)
@@ -490,6 +498,10 @@ final class AppModel {
 
     var iconState: IconState { iconState(for: layout) }
     var menuIconState: IconState { iconState(for: menuLayout) }
+    var canAnimatePlugIn: Bool {
+        menuPlugInAnimation && battery.hasBattery && !battery.lowPowerMode && !peeking
+            && menuLayout.metric(at: .ring) == .battery
+    }
 
     func iconState(for layout: IconLayout) -> IconState {
         func part(_ kind: MetricKind) -> IconPart {

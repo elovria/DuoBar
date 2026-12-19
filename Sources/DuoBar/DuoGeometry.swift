@@ -370,15 +370,17 @@ enum DuoParts {
     }
 
     /// 充电时的闪电 / 接通电源但没在充电时的插头，位于圆环顶部开口处。
-    static func powerSymbol(_ power: PowerState, center: CGPoint, radius R: CGFloat) -> [DuoMark] {
+    static func powerSymbol(_ power: PowerState, center: CGPoint, radius R: CGFloat,
+                            plugIn: PlugInTransition? = nil, embedded: CGFloat = 0) -> [DuoMark] {
         let name: String
         switch power {
         case .battery: return []
         case .charging: name = "bolt.fill"
         case .pluggedIn: name = "powerplug.portrait.fill"
         }
-        let height = DuoSpec.powerSymbolHeight * R
-        let mid = CGPoint(x: center.x, y: center.y + DuoSpec.powerSymbolOffset * R)
+        let height = (plugIn?.symbolHeight ?? DuoSpec.powerSymbolHeight) * R * lerp(1, 0.82, embedded)
+        let y = plugIn?.symbolOffset(embedded: embedded) ?? DuoSpec.powerSymbolOffset
+        let mid = CGPoint(x: center.x, y: center.y + y * R)
         return [.symbol(name, rect: CGRect(x: mid.x - height, y: mid.y - height / 2, width: height * 2, height: height))]
     }
 
@@ -412,24 +414,6 @@ enum DuoParts {
         }
     }
 
-    /// 两段短光沿现有轨道对称移动，避开顶部的闪电或数字，也不改变表示电量的弧长。
-    static func chargeSweep(loop: LoopShape, lineWidth: CGFloat, bottomGap: CGFloat,
-                            topGap: CGFloat, progress: CGFloat, tint: DuoTint?) -> [DuoMark] {
-        let span = 0.5 - topGap - bottomGap
-        guard span > 0, progress > 0, progress < 1 else { return [] }
-        let alpha = smoothstep(0, 0.15, progress) * (1 - smoothstep(0.72, 1, progress))
-        let head = topGap + span * (1 - pow(1 - progress, 1.5))
-        func pair(length: CGFloat, width: CGFloat) -> [DuoMark] {
-            let tail = max(topGap, head - span * length)
-            return [
-                .stroke(loop.path(from: 0.5 - head, to: 0.5 - tail), width: lineWidth * width),
-                .stroke(loop.path(from: 0.5 + tail, to: 0.5 + head), width: lineWidth * width),
-            ]
-        }
-        let trail = DuoMark.layer(alpha: 0.4, pair(length: 0.38, width: 1))
-        return [.layer(alpha: alpha, DuoMark.withTint(tint, [trail] + pair(length: 0.16, width: 1.36)))]
-    }
-
     /// 完整的三合一图标。
     static func combined(_ state: IconState, center: CGPoint, radius R: CGFloat, style: DuoStyle,
                          embeddedPercent: Int? = nil, embeddedPercentProgress rawProgress: CGFloat = 0,
@@ -438,7 +422,9 @@ enum DuoParts {
         let percent = embeddedPercent.map(TopPercent.init)
         var marks: [DuoMark] = []
         if let ring = state.ring, slot == nil || slot == .ring {
-            let powerGap = ring.power != nil && ring.power != .battery ? DuoSpec.topGapFraction : 0
+            let plugIn = ring.kind == .battery ? motion.plugIn : nil
+            let connected = ring.power != nil && ring.power != .battery
+            let powerGap = connected ? DuoSpec.topGapFraction * (plugIn?.opening ?? 1) : 0
             let percentGap = percent?.gapFraction(lineWidth: style.ringWidth) ?? powerGap
             // 开口先快后慢，比数字先让出位置，数字升上来的过程中也碰不到圆环。
             let opening = 1 - (1 - progress) * (1 - progress)
@@ -450,17 +436,25 @@ enum DuoParts {
                                    trackAlpha: style.dimAlpha,
                                    fillAlpha: ring.active ? 1 : style.dimAlpha + 0.2,
                                    fillTint: ring.tint)
-            if ring.power == .charging, let phase = motion.chargeProgress {
-                marks += chargeSweep(loop: loop, lineWidth: style.ringWidth * R, bottomGap: bottom,
-                                     topGap: topGap, progress: phase, tint: ring.tint)
+            if let plugIn {
+                marks += plugIn.highlights(loop: loop, lineWidth: style.ringWidth * R,
+                                           bottomGap: bottom, topGap: topGap, tint: ring.tint)
             }
-            if let power = ring.power {
-                marks += [.layer(alpha: 1 - progress,
-                                 DuoMark.withTint(ring.tint, powerSymbol(power, center: center, radius: R)))]
+            if let power = ring.power, connected {
+                let alpha = plugIn?.symbolOpacity(embedded: progress) ?? (1 - progress)
+                if alpha > 0 {
+                    let symbol = powerSymbol(power, center: center, radius: R, plugIn: plugIn, embedded: progress)
+                    marks.append(.layer(alpha: alpha, DuoMark.withTint(ring.tint, symbol)))
+                }
             }
         }
         if let part = state.center, slot == nil || slot == .center {
-            marks += centerContent(part, center: center, radius: R, style: style, roomy: state.ring == nil ? 1 : 0)
+            let opacity = motion.plugIn?.centerOpacity ?? 1
+            if opacity > 0 {
+                let size = R * lerp(0.78, 1, opacity)
+                let content = centerContent(part, center: center, radius: size, style: style, roomy: state.ring == nil ? 1 : 0)
+                marks += opacity == 1 ? content : [.layer(alpha: opacity, content)]
+            }
         }
         if let part = state.dots, slot == nil || slot == .dots {
             marks += dots(center: center, radius: R, style: style, lights: part.lights, motion: motion)

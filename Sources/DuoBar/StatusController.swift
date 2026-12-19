@@ -9,6 +9,7 @@ final class StatusController: NSObject {
     private let panel: MenuPanelController
     private let settings: SettingsWindowController
     private var iconMotion = IconMotion()
+    private var screenAwake = true
     private var iconAnimationTask: Task<Void, Never>?
     private var peekTask: Task<Void, Never>?
     private var hoveringButton = false
@@ -49,6 +50,13 @@ final class StatusController: NSObject {
             self?.trackOptionIfNeeded()
         }
         model.onIconChange = { [weak self] in self?.updateButton() }
+        model.onPreviewPlugIn = { [weak self] in
+            guard let self, self.screenAwake, self.model.canAnimatePlugIn,
+                  !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+            let green = self.model.batteryColors && self.model.chargingGreen
+            self.iconMotion.previewPlugIn(now: ProcessInfo.processInfo.systemUptime, tint: green ? .green : nil)
+            self.animateIcon()
+        }
         model.onOpenSettings = { [weak self] in
             self?.panel.close()
             self?.settings.show()
@@ -59,8 +67,13 @@ final class StatusController: NSObject {
         configureButton()
         NotificationCenter.default.addObserver(self, selector: #selector(screenChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(accessibilityChanged),
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(self, selector: #selector(accessibilityChanged),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        center.addObserver(self, selector: #selector(screenPowerChanged(_:)),
+            name: NSWorkspace.screensDidSleepNotification, object: nil)
+        center.addObserver(self, selector: #selector(screenPowerChanged(_:)),
+            name: NSWorkspace.screensDidWakeNotification, object: nil)
     }
 
     private static func makeStatusItem() -> NSStatusItem {
@@ -91,6 +104,11 @@ final class StatusController: NSObject {
         }
         hoveringButton = false
         trackOptionIfNeeded()
+    }
+
+    @objc private func screenPowerChanged(_ notification: Notification) {
+        screenAwake = notification.name == NSWorkspace.screensDidWakeNotification
+        updateButton()
     }
 
     @objc private func accessibilityChanged() {
@@ -142,10 +160,9 @@ final class StatusController: NSObject {
         let state = model.menuIconState
         let now = ProcessInfo.processInfo.systemUptime
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let instant = reduced || model.peeking || lastPeek != model.peeking
+        let instant = reduced || !screenAwake || model.peeking || lastPeek != model.peeking
         lastPeek = model.peeking
-        iconMotion.update(state, now: now, animated: !instant,
-                          allowChargePulse: model.battery.isActivelyCharging && !model.battery.lowPowerMode)
+        iconMotion.update(state, now: now, animated: !instant, allowPlugIn: model.canAnimatePlugIn)
         if instant {
             iconAnimationTask?.cancel()
             iconAnimationTask = nil

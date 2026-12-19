@@ -41,7 +41,9 @@ struct IconMotionTests {
         #expect(before.layers.count == 1)
         #expect(before.layers[.ring]?.count == 2)
         m.update(initial, now: 1.08, animated: true)
-        #expect(before == m.frame(at: 1.08))
+        let after = m.frame(at: 1.08)
+        #expect(before.layers == after.layers && before.pulses == after.pulses)
+        #expect(before.plugIn != nil && after.plugIn == nil)
         #expect(!m.frame(at: 1.31).inFlight)
     }
 

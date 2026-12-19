@@ -12,10 +12,9 @@ struct IconMotion {
         var layers: [Slot: [Layer]] = [:]
         var pulses: [Int: CGFloat] = [:]
         var focusedDot: Int?
-        /// 接通并真正开始充电后，沿圆环从闪电向两边扩散一次。
-        var chargeProgress: CGFloat?
+        var plugIn: PlugInTransition?
 
-        var inFlight: Bool { !layers.isEmpty || !pulses.isEmpty || chargeProgress != nil }
+        var inFlight: Bool { !layers.isEmpty || !pulses.isEmpty || plugIn != nil }
         var hasTint: Bool { layers.values.contains { $0.contains { $0.state.hasTint } } }
 
         func scale(at index: Int) -> CGFloat {
@@ -33,22 +32,35 @@ struct IconMotion {
     private(set) var target: IconState?
     private var transitions: [Slot: Transition] = [:]
     private var beats: [Int: TimeInterval] = [:]
-    private var chargeStart: TimeInterval?
 
-    mutating func update(_ state: IconState, now: TimeInterval, animated: Bool, allowChargePulse: Bool = true) {
+    private var plugInStart: TimeInterval?
+    private var previewTint: DuoTint?
+
+    /// 设置页复用菜单栏的时钟，不改动实际电源读数。
+    mutating func previewPlugIn(now: TimeInterval, tint: DuoTint?) {
+        guard target?.ring?.kind == .battery else { return }
+        previewTint = tint
+        plugInStart = now
+    }
+
+    mutating func update(_ state: IconState, now: TimeInterval, animated: Bool, allowPlugIn: Bool = true) {
         defer { target = state }
         guard let old = target, animated else {
             transitions.removeAll()
             beats.removeAll()
-            chargeStart = nil
+            plugInStart = nil
             return
         }
 
-        if !allowChargePulse || state.ring?.kind != .battery || state.ring?.power != .charging {
-            chargeStart = nil
-        } else if old.ring?.kind == .battery && old.ring?.power != .charging {
-            // 先让原有的 220 ms 电源符号过渡显出闪电，读数变化不重播。
-            chargeStart = now + 0.18
+        // 一次接电可能先报告已接通，之后才开始充电。只在从电池切到外接电源时触发。
+        if !allowPlugIn || state.ring?.kind != .battery || state.ring?.power == nil {
+            plugInStart = nil
+        } else if old.ring?.power != state.ring?.power {
+            if state.ring?.power == .battery {
+                plugInStart = nil
+            } else if old.ring?.kind == .battery && old.ring?.power == .battery {
+                plugInStart = now
+            }
         }
         guard old != state else { return }
         let visible = frame(at: now)
@@ -78,9 +90,8 @@ struct IconMotion {
     func frame(at now: TimeInterval) -> Frame {
         guard let target else { return Frame() }
         var result = Frame()
-        if let chargeStart {
-            let t = (now - chargeStart) / 0.68
-            if t >= 0 && t < 1 { result.chargeProgress = t }
+        if let start = plugInStart, now >= start, now - start < PlugInTransition.duration {
+            result.plugIn = PlugInTransition(elapsed: now - start)
         }
         for (slot, transition) in transitions {
             let t = min(max((now - transition.start) / transition.duration, 0), 1)
@@ -97,6 +108,15 @@ struct IconMotion {
                 layers.append(Layer(state: target, opacity: alpha))
             }
             result.layers[slot] = layers
+        }
+        // 只有在未插电时手动点预览才会走这里。仅替换绘制层，结尾淡回真实状态。
+        if let phase = result.plugIn, target.ring?.power == .battery {
+            var connected = target
+            connected.ring?.power = .charging
+            connected.ring?.tint = previewTint
+            let alpha = smoothstep(0, 0.2, phase.elapsed) * (1 - smoothstep(1.42, PlugInTransition.duration, phase.elapsed))
+            result.layers[.ring] = [Layer(state: target, opacity: 1 - alpha), Layer(state: connected, opacity: alpha)]
+                .filter { $0.opacity > 0 }
         }
         for (i, start) in beats {
             let t = min(max((now - start) / 0.24, 0), 1)
