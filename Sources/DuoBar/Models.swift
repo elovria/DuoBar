@@ -34,6 +34,7 @@ struct BatteryInfo: Sendable, Equatable {
     )
 
     var isLow: Bool { hasBattery && percent <= 20 }
+    var isActivelyCharging: Bool { hasBattery && power == .charging && !isCharged && percent < 100 }
 
     /// 电量变色：低电量模式黄色；接着电源绿色（可以关掉）；没接电源且不高于 20% 红色。
     func tint(chargingGreen: Bool) -> DuoTint? {

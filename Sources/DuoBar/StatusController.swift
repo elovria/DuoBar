@@ -144,7 +144,8 @@ final class StatusController: NSObject {
         let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         let instant = reduced || model.peeking || lastPeek != model.peeking
         lastPeek = model.peeking
-        iconMotion.update(state, now: now, animated: !instant)
+        iconMotion.update(state, now: now, animated: !instant,
+                          allowChargePulse: model.battery.isActivelyCharging && !model.battery.lowPowerMode)
         if instant {
             iconAnimationTask?.cancel()
             iconAnimationTask = nil

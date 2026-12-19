@@ -386,20 +386,82 @@ struct IndicatorControlRow: View {
 
 // MARK: - 电池
 
-/// 和系统电池菜单一样：电量、电源、充电状态、立即充满电、能耗模式、使用大量能耗的 App。
+/// 详情里的电量条只在充电时出现。高光被裁剪在真实电量之内，电量条本身不来回涨落。
+private struct ChargingMeter: View {
+    let percent: Int
+    let tint: Color
+    let allowsMotion: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width * CGFloat(min(100, max(0, percent))) / 100
+            Capsule().fill(.primary.opacity(0.12))
+                .overlay(alignment: .leading) {
+                    tint
+                        .frame(width: width)
+                        .overlay(alignment: .leading) {
+                            if allowsMotion && !reduceMotion && width > 0 {
+                                Highlight(width: width)
+                            }
+                        }
+                        .clipShape(Capsule())
+                }
+        }
+        .frame(height: 5)
+        .padding(.horizontal, MenuMetrics.inset)
+        .padding(.bottom, 6)
+        .accessibilityHidden(true)
+    }
+
+    private struct Highlight: View {
+        let width: CGFloat
+        @State private var atEnd = false
+
+        var body: some View {
+            let band = min(58, max(12, width * 0.65))
+            LinearGradient(colors: [.white.opacity(0), .white.opacity(0.82), .white.opacity(0)],
+                           startPoint: .leading, endPoint: .trailing)
+                .frame(width: band)
+                .offset(x: atEnd ? width : -band)
+                .task {
+                    // 离开详情或收起面板时视图移除，休眠随任务自动取消。
+                    while !Task.isCancelled {
+                        atEnd = false
+                        do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+                        withAnimation(.easeInOut(duration: 1.05)) { atEnd = true }
+                        do { try await Task.sleep(for: .seconds(2.8)) } catch { return }
+                    }
+                }
+        }
+    }
+}
+
+/// 在系统电池菜单的电源与续航信息后显示健康度。
 private struct BatteryDetail: View {
     let model: AppModel
 
     var body: some View {
         let battery = model.battery
         VStack(alignment: .leading, spacing: 0) {
+            let chargeTint: Color = battery.lowPowerMode ? .yellow : .green
             MenuTitleRow(title: battery.hasBattery ? "电池" : "电源") {
                 if battery.hasBattery {
+                    if battery.isActivelyCharging {
+                        Image(systemName: "bolt.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(chargeTint)
+                            .accessibilityLabel("正在充电")
+                    }
                     Text("\(battery.percent)%")
                         .font(.system(size: 13))
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
+            }
+            if battery.isActivelyCharging {
+                ChargingMeter(percent: battery.percent, tint: chargeTint,
+                              allowsMotion: model.panelVisible && !model.panelClosing && !battery.lowPowerMode)
             }
             MenuNote(text: battery.powerSourceText)
             ForEach(battery.statusLines(limit: model.chargeLimit, starting: model.chargeStarting,
@@ -413,6 +475,15 @@ private struct BatteryDetail: View {
             }
             if let message = model.chargeMessage {
                 MenuNote(text: message, color: .red)
+            }
+
+            if battery.hasBattery {
+                MenuValueRow(label: "电池健康度", value: model.batteryHealth.state.text)
+                    .padding(.top, 4)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("battery.health")
+                    .help("最大容量是电池当前可储存的电量相对于全新时的百分比。循环次数由 macOS 提供。")
+                    .task { await model.batteryHealth.refreshIfNeeded() }
             }
 
             MenuDivider()

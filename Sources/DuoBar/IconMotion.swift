@@ -12,8 +12,10 @@ struct IconMotion {
         var layers: [Slot: [Layer]] = [:]
         var pulses: [Int: CGFloat] = [:]
         var focusedDot: Int?
+        /// 接通并真正开始充电后，沿圆环从闪电向两边扩散一次。
+        var chargeProgress: CGFloat?
 
-        var inFlight: Bool { !layers.isEmpty || !pulses.isEmpty }
+        var inFlight: Bool { !layers.isEmpty || !pulses.isEmpty || chargeProgress != nil }
         var hasTint: Bool { layers.values.contains { $0.contains { $0.state.hasTint } } }
 
         func scale(at index: Int) -> CGFloat {
@@ -31,13 +33,22 @@ struct IconMotion {
     private(set) var target: IconState?
     private var transitions: [Slot: Transition] = [:]
     private var beats: [Int: TimeInterval] = [:]
+    private var chargeStart: TimeInterval?
 
-    mutating func update(_ state: IconState, now: TimeInterval, animated: Bool) {
+    mutating func update(_ state: IconState, now: TimeInterval, animated: Bool, allowChargePulse: Bool = true) {
         defer { target = state }
         guard let old = target, animated else {
             transitions.removeAll()
             beats.removeAll()
+            chargeStart = nil
             return
+        }
+
+        if !allowChargePulse || state.ring?.kind != .battery || state.ring?.power != .charging {
+            chargeStart = nil
+        } else if old.ring?.kind == .battery && old.ring?.power != .charging {
+            // 先让原有的 220 ms 电源符号过渡显出闪电，读数变化不重播。
+            chargeStart = now + 0.18
         }
         guard old != state else { return }
         let visible = frame(at: now)
@@ -67,6 +78,10 @@ struct IconMotion {
     func frame(at now: TimeInterval) -> Frame {
         guard let target else { return Frame() }
         var result = Frame()
+        if let chargeStart {
+            let t = (now - chargeStart) / 0.68
+            if t >= 0 && t < 1 { result.chargeProgress = t }
+        }
         for (slot, transition) in transitions {
             let t = min(max((now - transition.start) / transition.duration, 0), 1)
             guard t < 1 else { continue }

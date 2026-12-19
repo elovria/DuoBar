@@ -412,6 +412,24 @@ enum DuoParts {
         }
     }
 
+    /// 两段短光沿现有轨道对称移动，避开顶部的闪电或数字，也不改变表示电量的弧长。
+    static func chargeSweep(loop: LoopShape, lineWidth: CGFloat, bottomGap: CGFloat,
+                            topGap: CGFloat, progress: CGFloat, tint: DuoTint?) -> [DuoMark] {
+        let span = 0.5 - topGap - bottomGap
+        guard span > 0, progress > 0, progress < 1 else { return [] }
+        let alpha = smoothstep(0, 0.15, progress) * (1 - smoothstep(0.72, 1, progress))
+        let head = topGap + span * (1 - pow(1 - progress, 1.5))
+        func pair(length: CGFloat, width: CGFloat) -> [DuoMark] {
+            let tail = max(topGap, head - span * length)
+            return [
+                .stroke(loop.path(from: 0.5 - head, to: 0.5 - tail), width: lineWidth * width),
+                .stroke(loop.path(from: 0.5 + tail, to: 0.5 + head), width: lineWidth * width),
+            ]
+        }
+        let trail = DuoMark.layer(alpha: 0.4, pair(length: 0.38, width: 1))
+        return [.layer(alpha: alpha, DuoMark.withTint(tint, [trail] + pair(length: 0.16, width: 1.36)))]
+    }
+
     /// 完整的三合一图标。
     static func combined(_ state: IconState, center: CGPoint, radius R: CGFloat, style: DuoStyle,
                          embeddedPercent: Int? = nil, embeddedPercentProgress rawProgress: CGFloat = 0,
@@ -425,11 +443,17 @@ enum DuoParts {
             // 开口先快后慢，比数字先让出位置，数字升上来的过程中也碰不到圆环。
             let opening = 1 - (1 - progress) * (1 - progress)
             let topGap = lerp(powerGap, percentGap, opening)
-            marks += DuoParts.ring(loop: circle(center, R), lineWidth: style.ringWidth * R, level: ring.level,
-                                   bottomGap: bottomGap(hasDots: state.dots != nil), topGap: topGap,
+            let loop = circle(center, R)
+            let bottom = bottomGap(hasDots: state.dots != nil)
+            marks += DuoParts.ring(loop: loop, lineWidth: style.ringWidth * R, level: ring.level,
+                                   bottomGap: bottom, topGap: topGap,
                                    trackAlpha: style.dimAlpha,
                                    fillAlpha: ring.active ? 1 : style.dimAlpha + 0.2,
                                    fillTint: ring.tint)
+            if ring.power == .charging, let phase = motion.chargeProgress {
+                marks += chargeSweep(loop: loop, lineWidth: style.ringWidth * R, bottomGap: bottom,
+                                     topGap: topGap, progress: phase, tint: ring.tint)
+            }
             if let power = ring.power {
                 marks += [.layer(alpha: 1 - progress,
                                  DuoMark.withTint(ring.tint, powerSymbol(power, center: center, radius: R)))]
