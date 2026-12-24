@@ -157,6 +157,7 @@ final class AppModel {
 
     private(set) var battery = BatteryInfo.placeholder
     let batteryHealth = BatteryHealthMonitor()
+    let feedback = FeedbackDraft()
     /// 优化充电和充电上限的状态；这台 Mac 不支持时为 nil。
     private(set) var chargeLimit: ChargeLimitState?
     /// 正在执行“立即充满电”。

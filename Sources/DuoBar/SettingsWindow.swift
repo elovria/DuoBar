@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 设置窗口左侧的分页。
 enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
-    case icon, scenes, metrics, indicators, menuBar, updates, general
+    case icon, scenes, metrics, indicators, menuBar, updates, general, feedback
 
     var id: Self { self }
 
@@ -16,6 +16,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .menuBar: tr("菜单栏")
         case .updates: tr("更新")
         case .general: tr("通用")
+        case .feedback: tr("意见反馈")
         }
     }
 
@@ -29,6 +30,7 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
         case .menuBar: .purple
         case .updates: .pink
         case .general: .gray
+        case .feedback: .indigo
         }
     }
 }
@@ -96,6 +98,7 @@ struct SettingsRoot: View {
         case .menuBar: MenuBarSettingsPage(model: model)
         case .updates: UpdatesSettingsPage(model: model)
         case .general: GeneralSettingsPage(model: model)
+        case .feedback: FeedbackSettingsPage(draft: model.feedback)
         }
     }
 }

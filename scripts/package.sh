@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 打包 build/DuoBar-<版本>-arm64.dmg：里面是 DuoBar.app 和“应用程序”文件夹的快捷方式。
+# 打包 build/DuoBar-<版本>-universal.dmg：里面是 DuoBar.app 和“应用程序”文件夹的快捷方式。
 set -euo pipefail
 
 ROOT="${0:A:h:h}"
@@ -8,7 +8,7 @@ cd "$ROOT"
 scripts/build.sh
 
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
-DMG="$ROOT/build/DuoBar-$VERSION-$(uname -m).dmg"
+DMG="$ROOT/build/DuoBar-$VERSION-universal.dmg"
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 

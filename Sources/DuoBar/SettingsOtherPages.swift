@@ -320,7 +320,6 @@ struct GeneralSettingsPage: View {
 
     private static let author = URL(string: "https://github.com/elovria")!
     private static let homepage = URL(string: "https://github.com/\(UpdateChecker.repository)")!
-    private static let issues = URL(string: "https://github.com/\(UpdateChecker.repository)/issues")!
 
     var body: some View {
         Section {
@@ -392,7 +391,7 @@ struct GeneralSettingsPage: View {
                 Link(tr("在 GitHub 上查看"), destination: Self.homepage)
             }
             LabeledContent(tr("反馈问题")) {
-                Link(tr("提交到 GitHub"), destination: Self.issues)
+                Button(tr("提交到 GitHub")) { model.requestedSettingsPage = .feedback }
             }
         } header: {
             Text(tr("关于"))

@@ -69,6 +69,9 @@ enum PageGlyph {
         case .updates:
             return [.symbol("arrow.clockwise", rect: box.insetBy(dx: g * 0.04, dy: g * 0.04))]
 
+        case .feedback:
+            return [.symbol("bubble.left.and.text.bubble.right.fill", rect: box)]
+
         case .general:
             return [.symbol("gearshape.fill", rect: box)]
         }

@@ -13,8 +13,15 @@ if [[ -z "${DEVELOPER_DIR:-}" && "$(xcode-select -p)" == *CommandLineTools* && -
   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 fi
 
-swift build -c release
-BIN="$(swift build -c release --show-bin-path)/DuoBar"
+# 同一个安装包同时支持 Apple silicon 和 x86-64 版 macOS。
+BUILD=(-c release --arch arm64 --arch x86_64)
+swift build "${BUILD[@]}"
+BIN="$(swift build "${BUILD[@]}" --show-bin-path)/DuoBar"
+ARCHS=" $(xcrun lipo -archs "$BIN") "
+if [[ "$ARCHS" != *" arm64 "* || "$ARCHS" != *" x86_64 "* ]]; then
+  echo "未生成通用版本，实际架构：$ARCHS" >&2
+  exit 1
+fi
 APP="$ROOT/build/app.noindex/DuoBar.app"
 
 rm -rf "$APP"
@@ -38,6 +45,7 @@ if [[ -z "$IDENTITY" ]]; then
   IDENTITY=$(security find-certificate -c "DuoBar Code Signing" -Z 2>/dev/null | awk '/SHA-1/ { print $3; exit }')
 fi
 codesign --force --sign "${IDENTITY:--}" "$APP"
+codesign --verify --strict --all-architectures "$APP"
 # awk 读完整个输出再结束：提前退出会让 codesign 收到 SIGPIPE，在 pipefail 下整条管道算失败。
 SIGNER=$(codesign -dv --verbose=2 "$APP" 2>&1 | awk -F= '/^Authority=/ && !found { print $2; found = 1 }')
 echo "已生成 $APP（签名：${SIGNER:-ad-hoc}）"

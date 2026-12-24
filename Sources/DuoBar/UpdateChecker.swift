@@ -63,8 +63,8 @@ enum UpdateChecker {
             var assets: [Asset]
         }
         let payload = try JSONDecoder().decode(Payload.self, from: data)
-        let dmg = payload.assets.first { $0.name.hasSuffix(".dmg") && $0.name.contains(architecture) }
-            ?? payload.assets.first { $0.name.hasSuffix(".dmg") }
+        let index = installerIndex(in: payload.assets.map(\.name), architecture: architecture)
+        let dmg = index.map { payload.assets[$0] }
         return ReleaseInfo(
             version: payload.tag_name.trimmingCharacters(in: CharacterSet(charactersIn: "vV")),
             pageURL: payload.html_url,
@@ -124,6 +124,17 @@ enum UpdateChecker {
         let destination = uniqueURL(in: folder, name: file.lastPathComponent)
         try FileManager.default.moveItem(at: file, to: destination)
         return destination
+    }
+
+    // 优先使用同一份通用镜像，旧版可回退到与本机架构匹配的单架构包。
+    static func installerIndex(in assets: [String], architecture: String) -> Int? {
+        let files = assets.map { $0.lowercased() }
+        let dmgs = files.indices.filter { files[$0].hasSuffix(".dmg") }
+        return dmgs.first { files[$0].contains("universal") }
+            ?? dmgs.first { files[$0].contains(architecture) }
+            ?? dmgs.first { index in
+                !["x86_64", "amd64", "intel", "arm64", "aarch64"].contains { files[index].contains($0) }
+            }
     }
 
     private static var architecture: String {

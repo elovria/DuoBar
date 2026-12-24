@@ -73,13 +73,25 @@ enum IndicatorKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// 设置里按这个分组列出，和 README 的分类一致。
-    var group: String {
+    enum Group: CaseIterable {
+        case network, sound, power, other
+
+        var title: String {
+            switch self {
+            case .network: tr("网络")
+            case .sound: tr("声音")
+            case .power: tr("电源")
+            case .other: tr("其他")
+            }
+        }
+    }
+
+    var group: Group {
         switch self {
-        case .bluetooth, .wifi, .internet, .vpn, .hotspot, .ethernet: tr("网络")
-        case .headphones, .microphone, .muted: tr("声音")
-        case .charging, .pluggedIn, .lowPower, .lowBattery: tr("电源")
-        case .externalDisplay, .capsLock, .memoryPressure, .diskLow: tr("其他")
+        case .bluetooth, .wifi, .internet, .vpn, .hotspot, .ethernet: .network
+        case .headphones, .microphone, .muted: .sound
+        case .charging, .pluggedIn, .lowPower, .lowBattery: .power
+        case .externalDisplay, .capsLock, .memoryPressure, .diskLow: .other
         }
     }
 

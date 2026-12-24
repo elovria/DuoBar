@@ -52,6 +52,7 @@ struct IndicatorLegend: View {
         let emphasis = (hovered ?? focused) == index
         let staticDots = reduceMotion
         let caption = kind.map { model.indicatorText($0) } ?? tr("未设置")
+        let shortCaption = kind == .bluetooth && model.bluetoothAccess != .granted ? tr("需授权") : caption
         return Button {
             guard kind != nil else {
                 model.openSettings(page: .indicators)
@@ -80,7 +81,7 @@ struct IndicatorLegend: View {
                 .padding(.vertical, 3)
                 Text(kind?.legendTitle ?? tr("空位"))
                     .font(.system(size: 12, weight: .medium))
-                Text(caption)
+                Text(shortCaption)
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
@@ -111,7 +112,10 @@ extension IndicatorKind {
     var legendTitle: String {
         switch self {
         case .microphone: tr("麦克风")
-        case .memoryPressure: tr("内存压力")
+        case .memoryPressure: tr("内存")
+        case .headphones: tr("蓝牙音频输出")
+        case .externalDisplay: tr("外接屏")
+        case .internet: tr("网络路径指示")
         case .charging: tr("充电")
         case .pluggedIn: tr("外接电源")
         case .diskLow: tr("磁盘空间")

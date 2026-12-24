@@ -130,6 +130,7 @@ struct MenuRow<Leading: View, Trailing: View>: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.86)
                         .truncationMode(.tail)
                 }
             }

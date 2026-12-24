@@ -57,11 +57,6 @@ struct IndicatorsSettingsPage: View {
     @Bindable var model: AppModel
     @State private var dropTarget: String?
 
-    /// 按 IndicatorKind 里的顺序排的类别。
-    private static let groups: [String] = IndicatorKind.allCases.reduce(into: []) { groups, kind in
-        if !groups.contains(kind.group) { groups.append(kind.group) }
-    }
-
     var body: some View {
         if !model.layout.usesIndicators {
             Section {
@@ -91,8 +86,8 @@ struct IndicatorsSettingsPage: View {
             SectionNote(tr("把下面的指示灯拖到圆点上，或者直接选择。圆点之间也可以拖动交换。"))
         }
 
-        ForEach(Self.groups, id: \.self) { group in
-            Section(group) {
+        ForEach(IndicatorKind.Group.allCases, id: \.self) { group in
+            Section(group.title) {
                 ForEach(IndicatorKind.allCases.filter { $0.group == group }) { kind in
                     IndicatorRow(kind: kind, model: model)
                 }
