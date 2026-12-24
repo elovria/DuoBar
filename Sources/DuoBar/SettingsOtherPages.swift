@@ -390,9 +390,6 @@ struct GeneralSettingsPage: View {
             LabeledContent(tr("项目主页")) {
                 Link(tr("在 GitHub 上查看"), destination: Self.homepage)
             }
-            LabeledContent(tr("反馈问题")) {
-                Button(tr("提交到 GitHub")) { model.requestedSettingsPage = .feedback }
-            }
         } header: {
             Text(tr("关于"))
         } footer: {
