@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/preview/ja.png" width="840" alt="DuoBarの表示例。バッテリーは82%で充電中。Wi-Fi、Bluetooth音声、VPNを使用中">
+  <img src="docs/preview/duobar-ja.png" width="840" alt="DuoBarの表示例。バッテリーは82%で充電中。Wi-Fi、Bluetooth音声、VPNを使用中">
 </p>
 
 <p align="center">

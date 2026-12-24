@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/preview/en.png" width="840" alt="DuoBar example panel showing 82% charge, Wi-Fi, Bluetooth audio and VPN">
+  <img src="docs/preview/duobar-en.png" width="840" alt="DuoBar example panel showing 82% charge, Wi-Fi, Bluetooth audio and VPN">
 </p>
 
 <p align="center">

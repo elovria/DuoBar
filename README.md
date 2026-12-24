@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/preview/zh-Hans.png" width="840" alt="DuoBar 菜单栏面板示例，电量 82%，正在充电，已连接 Wi-Fi、蓝牙音频和 VPN">
+  <img src="docs/preview/duobar-zh-Hans.png" width="840" alt="DuoBar 菜单栏面板示例，电量 82%，正在充电，已连接 Wi-Fi、蓝牙音频和 VPN">
 </p>
 
 <p align="center">
