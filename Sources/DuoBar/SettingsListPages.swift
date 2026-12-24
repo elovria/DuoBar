@@ -12,7 +12,7 @@ struct MetricsSettingsPage: View {
                 MetricRow(kind: kind, model: model)
             }
         } footer: {
-            SectionNote("右边的按钮写着它在图标上的位置。点按钮或者右键一行，可以把它放到别的位置。")
+            SectionNote(tr("右边的按钮写着它在图标上的位置。点按钮或者右键一行，可以把它放到别的位置。"))
         }
     }
 }
@@ -43,7 +43,7 @@ private struct MetricRow: View {
     @ViewBuilder
     private var placeButtons: some View {
         ForEach(Slot.allCases) { slot in
-            Button("显示在\(slot.title)") {
+            Button(tr("显示在\(slot.title)")) {
                 withAnimation(.snappy) { model.setContent(.metric(kind), for: slot) }
             }
         }
@@ -67,16 +67,16 @@ struct IndicatorsSettingsPage: View {
             Section {
                 LabeledContent {
                     if model.layout.canSet(.indicators, at: .dots) {
-                        Button("切换到独立指示灯") {
+                        Button(tr("切换到独立指示灯")) {
                             withAnimation(.snappy) { model.setContent(.indicators, for: .dots) }
                         }
                     } else {
-                        Text("先为下方任一圆点选择指示灯")
+                        Text(tr("先为下方任一圆点选择指示灯"))
                             .foregroundStyle(.secondary)
                     }
                 } label: {
-                    Text("底部圆点现在显示“\(model.layout[.dots]?.title ?? "不显示")”")
-                    Text("切换后，4 个圆点会各自显示下面选的状态。")
+                    Text(tr("底部圆点现在显示“\(model.layout[.dots]?.title ?? tr("不显示"))”"))
+                    Text(tr("切换后，4 个圆点会各自显示下面选的状态。"))
                 }
             }
         }
@@ -86,9 +86,9 @@ struct IndicatorsSettingsPage: View {
                 IndicatorDotRow(model: model, index: index, dropTarget: $dropTarget)
             }
         } header: {
-            Text("4 个圆点")
+            Text(tr("4 个圆点"))
         } footer: {
-            SectionNote("把下面的指示灯拖到圆点上，或者直接选择。圆点之间也可以拖动交换。")
+            SectionNote(tr("把下面的指示灯拖到圆点上，或者直接选择。圆点之间也可以拖动交换。"))
         }
 
         ForEach(Self.groups, id: \.self) { group in
@@ -111,7 +111,7 @@ private struct IndicatorRow: View {
             IndicatorBadge(kind: kind, on: model.indicatorStates[kind] == true, size: 24)
             RowLabel(title: kind.title, detail: model.indicatorText(kind))
             Spacer(minLength: 12)
-            PlacementMenu(places: model.layout.dots(showing: kind).map { "圆点 \($0 + 1)" }) {
+            PlacementMenu(places: model.layout.dots(showing: kind).map { tr("圆点 \($0 + 1)") }) {
                 placeButtons
             }
         }
@@ -126,7 +126,7 @@ private struct IndicatorRow: View {
     @ViewBuilder
     private var placeButtons: some View {
         ForEach(0 ..< IconLayout.dotCount, id: \.self) { index in
-            Button("显示在圆点 \(index + 1)") {
+            Button(tr("显示在圆点 \(index + 1)")) {
                 withAnimation(.snappy) { model.showIndicator(kind, atDot: index) }
             }
         }

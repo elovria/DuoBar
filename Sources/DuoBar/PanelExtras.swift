@@ -9,9 +9,9 @@ struct ScenePickerPanel: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            MenuTitleRow(title: "切换场景") {
+            MenuTitleRow(title: tr("切换场景")) {
                 if model.previousScenes != nil {
-                    Button("撤销") { change { model.undoScene() } }
+                    Button(tr("撤销")) { change { model.undoScene() } }
                         .buttonStyle(.link).font(.callout)
                 }
             }
@@ -24,7 +24,7 @@ struct ScenePickerPanel: View {
                 rows
             }
             MenuDivider()
-            MenuItem(title: "管理场景…") { model.openSettings(page: .scenes) }
+            MenuItem(title: tr("管理场景…")) { model.openSettings(page: .scenes) }
         }
     }
 
@@ -32,20 +32,20 @@ struct ScenePickerPanel: View {
         VStack(spacing: 4) {
             ForEach(model.sceneBook.scenes) { scene in
                 let active = model.sceneBook.current.id == scene.id
-                MenuRow(title: scene.name, subtitle: scene.layout.summary, emphasized: active,
-                        help: "切换到\(scene.name)", action: { change { model.chooseScene(scene.id) } }) {
+                MenuRow(title: scene.displayName, subtitle: scene.layout.summary, emphasized: active,
+                        help: tr("切换到\(scene.displayName)"), action: { change { model.chooseScene(scene.id) } }) {
                     IconBadge(symbol: scene.symbol, color: scene.color, size: 24)
                 } trailing: {
                     if active {
                         if model.sceneBook.automatic {
-                            Text("自动").font(.caption).foregroundStyle(.secondary)
+                            Text(tr("自动")).font(.caption).foregroundStyle(.secondary)
                         }
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(Color.accentColor)
                     }
                 }
-                .accessibilityValue(active ? "已选择" : "未选择")
+                .accessibilityValue(active ? tr("已选择") : tr("未选择"))
             }
         }
     }
@@ -61,17 +61,17 @@ struct RecentChangesPanel: View {
 
     var body: some View {
         VStack(spacing: 2) {
-            MenuTitleRow(title: "最近变化") {
+            MenuTitleRow(title: tr("最近变化")) {
                 if !model.recent.entries.isEmpty {
-                    Button("清空") { model.clearRecentChanges() }
+                    Button(tr("清空")) { model.clearRecentChanges() }
                         .buttonStyle(.link).font(.callout)
                 }
             }
             if !model.recordChanges {
-                MenuNote(text: "状态记录已关闭。")
-                MenuItem(title: "开启最近变化") { model.recordChanges = true }
+                MenuNote(text: tr("状态记录已关闭。"))
+                MenuItem(title: tr("开启最近变化")) { model.recordChanges = true }
             } else if model.recent.entries.isEmpty {
-                MenuNote(text: "暂时没有变化。网络、电源或音频等状态变化后，这里会显示最近三次记录。")
+                MenuNote(text: tr("暂时没有变化。网络、电源或音频等状态变化后，这里会显示最近三次记录。"))
                     .padding(.bottom, 8)
             } else {
                 ForEach(model.recent.entries) { entry in
@@ -96,7 +96,7 @@ struct RecentChangesPanel: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: -4)))
                 }
                 MenuDivider()
-                MenuNote(text: "仅保留到退出 DuoBar。").padding(.bottom, 4)
+                MenuNote(text: tr("仅保留到退出 DuoBar。")).padding(.bottom, 4)
             }
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: model.recent.entries)
@@ -113,10 +113,10 @@ struct PeekReadings: View {
             VStack(spacing: spacious ? 12 : 0) {
                 if box.size.height > 130 {
                     HStack {
-                        Label("临时查看", systemImage: "option")
+                        Label(tr("临时查看"), systemImage: "option")
                             .font(.system(size: 12, weight: .medium))
                         Spacer()
-                        Text("松开恢复")
+                        Text(tr("松开恢复"))
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
@@ -158,7 +158,7 @@ struct PeekReadings: View {
                     .frame(maxWidth: .infinity)
                 } else if model.peekLayout[slot] == .indicators {
                     VStack(spacing: 5) {
-                        Text("指示灯").foregroundStyle(.secondary)
+                        Text(tr("指示灯")).foregroundStyle(.secondary)
                         HStack(spacing: 5) {
                             ForEach(0..<4, id: \.self) { index in
                                 if let kind = model.peekLayout.indicators[index] {

@@ -24,23 +24,23 @@ struct RecentChanges: Equatable, Sendable {
 
         var title: String {
             switch self {
-            case .network(.wifi, _, _): "Wi-Fi 网络路径可用"
-            case .network(.hotspot, _, _): "已连接个人热点"
-            case .network(.ethernet, _, _): "已切换到有线网络"
-            case .network(.other, _, _): "网络路径已恢复"
-            case .network(.none, true, _): "Wi-Fi 已连上，暂无网络路径"
-            case .network(.none, _, false): "Wi-Fi 已关闭"
-            case .network(.none, _, _): "暂无网络路径"
-            case .power(.charging): "电池开始充电"
-            case .power(.pluggedIn): "已接电源，未充电"
-            case .power(.battery): "已切换到电池供电"
-            case let .indicator(.headphones, on): on ? "已切换到蓝牙音频" : "已停止使用蓝牙音频"
-            case let .indicator(.muted, on): on ? "输出已静音" : "输出已取消静音"
-            case let .indicator(.microphone, on): on ? "麦克风开始使用" : "麦克风已停止使用"
-            case let .indicator(.vpn, on): on ? "VPN 已连接" : "VPN 已断开"
-            case let .indicator(.memoryPressure, on): on ? "内存压力偏高" : "内存压力恢复正常"
-            case let .indicator(.diskLow, on): on ? "磁盘空间不足" : "磁盘空间恢复正常"
-            case let .indicator(kind, on): "\(kind.title)\(kind.stateText(on))"
+            case .network(.wifi, _, _): tr("Wi-Fi 网络路径可用")
+            case .network(.hotspot, _, _): tr("已连接个人热点")
+            case .network(.ethernet, _, _): tr("已切换到有线网络")
+            case .network(.other, _, _): tr("网络路径已恢复")
+            case .network(.none, true, _): tr("Wi-Fi 已连上，暂无网络路径")
+            case .network(.none, _, false): tr("Wi-Fi 已关闭")
+            case .network(.none, _, _): tr("暂无网络路径")
+            case .power(.charging): tr("电池开始充电")
+            case .power(.pluggedIn): tr("已接电源，未充电")
+            case .power(.battery): tr("已切换到电池供电")
+            case let .indicator(.headphones, on): on ? tr("已切换到蓝牙音频") : tr("已停止使用蓝牙音频")
+            case let .indicator(.muted, on): on ? tr("输出已静音") : tr("输出已取消静音")
+            case let .indicator(.microphone, on): on ? tr("麦克风开始使用") : tr("麦克风已停止使用")
+            case let .indicator(.vpn, on): on ? tr("VPN 已连接") : tr("VPN 已断开")
+            case let .indicator(.memoryPressure, on): on ? tr("内存压力偏高") : tr("内存压力恢复正常")
+            case let .indicator(.diskLow, on): on ? tr("磁盘空间不足") : tr("磁盘空间恢复正常")
+            case let .indicator(kind, on): "\(kind.title) · \(kind.stateText(on))"
             }
         }
     }

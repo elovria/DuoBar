@@ -304,7 +304,7 @@ struct ModuleTile<Glyph: View>: View {
             .buttonStyle(.plain)
             .accessibilityLabel(title)
             .accessibilityValue(subtitle ?? "")
-            .accessibilityHint(expanded ? "收起详情" : "展开详情")
+            .accessibilityHint(expanded ? tr("收起详情") : tr("展开详情"))
     }
 
     private var circle: some View {

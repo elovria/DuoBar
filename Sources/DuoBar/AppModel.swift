@@ -10,10 +10,10 @@ enum PercentMode: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .never: "不显示"
-        case .whenLow: "图标左侧（电量低时）"
-        case .always: "图标左侧（始终）"
-        case .onRing: "圆环顶部"
+        case .never: tr("不显示")
+        case .whenLow: tr("图标左侧（电量低时）")
+        case .always: tr("图标左侧（始终）")
+        case .onRing: tr("圆环顶部")
         }
     }
 }
@@ -78,16 +78,16 @@ enum SettingsPane: String, Sendable {
 
     var title: String {
         switch self {
-        case .wifi: "Wi-Fi 设置"
-        case .network: "网络设置"
-        case .vpn: "VPN 设置"
-        case .battery: "电池设置"
-        case .sound: "声音设置"
-        case .bluetooth: "蓝牙设置"
-        case .displays: "显示器设置"
-        case .keyboard: "键盘设置"
-        case .storage: "存储空间设置"
-        case .menuBar: "菜单栏设置"
+        case .wifi: tr("Wi-Fi 设置")
+        case .network: tr("网络设置")
+        case .vpn: tr("VPN 设置")
+        case .battery: tr("电池设置")
+        case .sound: tr("声音设置")
+        case .bluetooth: tr("蓝牙设置")
+        case .displays: tr("显示器设置")
+        case .keyboard: tr("键盘设置")
+        case .storage: tr("存储空间设置")
+        case .menuBar: tr("菜单栏设置")
         }
     }
 }
@@ -111,7 +111,7 @@ extension IndicatorKind {
 
     /// 点这一项会打开什么，用在鼠标悬停的说明里。
     var settingsTitle: String {
-        settingsPane?.title ?? "活动监视器"
+        settingsPane?.title ?? tr("活动监视器")
     }
 }
 
@@ -136,6 +136,25 @@ enum DetailSection: Hashable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class AppModel {
+    var language: AppLanguage {
+        didSet {
+            guard oldValue != language else { return }
+            defaults.set(language.rawValue, forKey: AppLanguage.preferenceKey)
+            L10n.select(language)
+            // 读数里也含有已经格式化的名称和详情，切换时不能保留旧语言。
+            readings = [.battery: .battery(battery), .network: .network(network)]
+            if started {
+                for source in activeSources { _ = read(source) }
+                loginItemNote = nil
+                refreshLoginItem()
+            }
+            clearWiFiErrors()
+            chargeMessage = nil
+            updateMessage = nil
+            onIconChange?()
+        }
+    }
+
     private(set) var battery = BatteryInfo.placeholder
     let batteryHealth = BatteryHealthMonitor()
     /// 优化充电和充电上限的状态；这台 Mac 不支持时为 nil。
@@ -429,6 +448,7 @@ final class AppModel {
         self.wifiOperations = wifiOperations
         self.networkMonitor = networkMonitor
         self.defaults = defaults
+        language = .load(from: defaults)
         percentMode = PercentMode(rawValue: defaults.string(forKey: Keys.percentMode) ?? "") ?? .whenLow
         let legacy = defaults.string(forKey: Keys.layout).flatMap(IconLayout.init(storageValue:))
         sceneBook = SceneBook(data: defaults.data(forKey: Keys.scenes), legacy: legacy)
@@ -523,12 +543,12 @@ final class AppModel {
     }
 
     func reading(_ kind: MetricKind) -> MetricReading {
-        readings[kind] ?? .unavailable("正在读取…", value: "…")
+        readings[kind] ?? .unavailable(tr("正在读取…"), value: "…")
     }
 
     func indicatorText(_ kind: IndicatorKind) -> String {
         if kind == .bluetooth, bluetoothAccess != .granted {
-            return "需要蓝牙权限"
+            return tr("需要蓝牙权限")
         }
         return kind.stateText(indicatorStates[kind])
     }
@@ -559,7 +579,7 @@ final class AppModel {
 
     var accessibilitySummary: String {
         let layout = menuLayout
-        var parts = [peeking ? "临时查看" : "\(sceneBook.current.name)场景"]
+        var parts = [peeking ? tr("临时查看") : tr("\(sceneBook.current.displayName)场景")]
         var seen = Set<MetricKind>()
         for slot in Slot.allCases {
             if let kind = layout.metric(at: slot), seen.insert(kind).inserted {
@@ -567,14 +587,14 @@ final class AppModel {
             }
         }
         if layout.usesIndicators {
-            let lights = layout.indicators.compactMap { $0 }.map { "\($0.title)\(indicatorText($0))" }
-            parts.append("指示灯：" + lights.joined(separator: "、"))
+            let lights = layout.indicators.compactMap { $0 }.map { "\($0.title) · \(indicatorText($0))" }
+            parts.append(tr("指示灯：") + lights.joined(separator: L10n.listSeparator))
         }
         if percentMode == .onRing, layout[.ring] != nil, battery.hasBattery,
            !seen.contains(.battery) {
-            parts.insert("电量 \(battery.percent)%", at: 0)
+            parts.insert(tr("电量 \(battery.percent)%"), at: 0)
         }
-        return parts.joined(separator: "；")
+        return parts.joined(separator: " · ")
     }
 
     // MARK: - 场景与临时读数
@@ -776,7 +796,7 @@ final class AppModel {
             guard let self else { return }
             chargingToFullRequested = false
             if let failure {
-                chargeMessage = "没能立即充满电：\(failure)"
+                chargeMessage = tr("没能立即充满电：\(failure)")
             } else {
                 if state.source == .manual { pausedChargeLimit = .pausing(state.limit) }
                 if battery.power != .charging { startWaitingForCharge() }
@@ -989,21 +1009,21 @@ final class AppModel {
             guard let usage = cpuSampler.sample() else { return false }
             setReading(.cpu, .cpu(usage))
         case .gpu:
-            setReading(.gpu, GPUReader.utilization().map(MetricReading.gpu) ?? .unavailable("读不到 GPU 占用"))
+            setReading(.gpu, GPUReader.utilization().map(MetricReading.gpu) ?? .unavailable(tr("读不到 GPU 占用")))
         case .memory:
             let sample = MemoryReader.read()
-            setReading(.memory, sample.map(MetricReading.memory) ?? .unavailable("读不到内存信息"))
+            setReading(.memory, sample.map(MetricReading.memory) ?? .unavailable(tr("读不到内存信息")))
             setIndicator(.memoryPressure, sample.map { $0.pressure >= 2 })
         case .disk:
             let sample = DiskReader.read()
-            setReading(.disk, sample.map(MetricReading.disk) ?? .unavailable("读不到磁盘信息"))
+            setReading(.disk, sample.map(MetricReading.disk) ?? .unavailable(tr("读不到磁盘信息")))
             setIndicator(.diskLow, sample.map { $0.total > 0 && Double($0.available) < Double($0.total) * 0.1 })
         case .throughput:
             guard let sample = throughputSampler.sample() else { return false }
             setReading(.throughput, .throughput(sample))
         case .audio:
             let sample = AudioReader.read()
-            setReading(.volume, sample.map(MetricReading.volume) ?? .unavailable("没有输出设备"))
+            setReading(.volume, sample.map(MetricReading.volume) ?? .unavailable(tr("没有输出设备")))
             setIndicator(.muted, sample?.muted)
             setIndicator(.headphones, sample?.bluetoothOutput)
         case .microphone:
@@ -1066,7 +1086,7 @@ final class AppModel {
             wifiUnnamedCount = scan.unnamed
         } catch {
             guard generation == wifiScanGeneration, canScanWiFi, !Task.isCancelled else { return }
-            wifiScanError = "搜索网络失败：\(error.localizedDescription)"
+            wifiScanError = tr("搜索网络失败：\(error.localizedDescription)")
         }
     }
 
@@ -1083,7 +1103,9 @@ final class AppModel {
             do {
                 try await wifiOperations.setPower(on)
             } catch {
-                wifiActionError = "无法\(on ? "打开" : "关闭") Wi-Fi：\(error.localizedDescription)"
+                wifiActionError = on
+                    ? tr("无法打开 Wi-Fi：\(error.localizedDescription)")
+                    : tr("无法关闭 Wi-Fi：\(error.localizedDescription)")
             }
             wifiSwitching = false
             networkMonitor.refresh()
@@ -1129,7 +1151,7 @@ final class AppModel {
                 if entered.remember { WiFiPasswords.save(entered.password, for: target.ssid) }
                 return
             }
-            hint = wifiMessage ?? "没能加入，请检查密码后再试一次"
+            hint = wifiMessage ?? tr("没能加入，请检查密码后再试一次")
         }
     }
 
@@ -1177,7 +1199,7 @@ final class AppModel {
             return true
         } catch {
             Self.wifiLog.notice("加入失败（\(step, privacy: .public)）：\(error.localizedDescription, privacy: .public)")
-            wifiActionError = "无法加入“\(target.ssid)”：\(error.localizedDescription)"
+            wifiActionError = tr("无法加入“\(target.ssid)”：\(error.localizedDescription)")
             return false
         }
     }
@@ -1246,7 +1268,7 @@ final class AppModel {
         } catch {
             updateStatus = previous
             // 自动检查失败（比如没联网）不打扰用户，下个小时再试。
-            if manual { updateMessage = "检查更新失败：\(error.localizedDescription)" }
+            if manual { updateMessage = tr("检查更新失败：\(error.localizedDescription)") }
         }
     }
 
@@ -1275,7 +1297,7 @@ final class AppModel {
             dmg = try await UpdateChecker.download(release, to: work)
         } catch {
             updateStatus = .available(release)
-            updateMessage = "下载失败：\(error.localizedDescription)"
+            updateMessage = tr("下载失败：\(error.localizedDescription)")
             return
         }
 
@@ -1296,7 +1318,7 @@ final class AppModel {
             try UpdateInstaller.relaunch(app)
         } catch {
             updateStatus = .idle
-            updateMessage = "已经装好 \(release.version)，退出后重新打开 DuoBar 就是新版本"
+            updateMessage = tr("已经装好 \(release.version)，退出后重新打开 DuoBar 就是新版本")
         }
     }
 
@@ -1304,11 +1326,10 @@ final class AppModel {
     private func installManually(_ dmg: URL, because error: Error) {
         // 挪不出来就不打开：临时目录马上会被删掉。
         guard let file = try? UpdateChecker.moveToDownloads(dmg) else {
-            updateMessage = "没能自动更新：\(error.localizedDescription)"
+            updateMessage = tr("没能自动更新：\(error.localizedDescription)")
             return
         }
-        updateMessage = "没能自动更新：\(error.localizedDescription)。已经打开新版本的安装包，"
-            + "请先退出 DuoBar，再把它拖进“应用程序”替换，以后就能自动更新了。"
+        updateMessage = tr("没能自动更新：\(error.localizedDescription)。已经打开新版本的安装包，请先退出 DuoBar，再把它拖进“应用程序”替换，以后就能自动更新了。")
         NSWorkspace.shared.open(file)
     }
 
@@ -1373,7 +1394,7 @@ final class AppModel {
             }
             loginItemNote = nil
         } catch {
-            loginItemNote = "设置失败：\(error.localizedDescription)"
+            loginItemNote = tr("设置失败：\(error.localizedDescription)")
         }
         refreshLoginItem()
     }
@@ -1382,7 +1403,7 @@ final class AppModel {
         let status = SMAppService.mainApp.status
         launchAtLogin = status == .enabled
         if status == .requiresApproval {
-            loginItemNote = "需要在“系统设置 › 通用 › 登录项”里允许 DuoBar。"
+            loginItemNote = tr("需要在“系统设置 › 通用 › 登录项”里允许 DuoBar。")
         }
     }
 

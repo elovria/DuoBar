@@ -1,0 +1,3 @@
+"NSBluetoothAlwaysUsageDescription" = "DuoBar checks whether Bluetooth is on to light the indicator. It does not scan for or connect to devices.";
+"NSLocationUsageDescription" = "macOS requires location permission to show Wi-Fi names. DuoBar shows the current and nearby network names without reading or saving your location.";
+"NSLocationWhenInUseUsageDescription" = "macOS requires location permission to show Wi-Fi names. DuoBar shows the current and nearby network names without reading or saving your location.";

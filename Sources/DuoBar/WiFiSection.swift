@@ -69,7 +69,7 @@ struct WiFiSection: View {
             }
 
             MenuDivider()
-            MenuItem(title: "Wi-Fi 设置…") { model.openWiFiSettings() }
+            MenuItem(title: tr("Wi-Fi 设置…")) { model.openWiFiSettings() }
         }
     }
 
@@ -80,27 +80,27 @@ struct WiFiSection: View {
         let others = model.wifiNetworks.filter { !$0.known && $0.ssid != current }
 
         if needsLocationAccess {
-            MenuRow(title: model.ssidAccess == .granted ? "重新读取网络名称…" :
-                        (model.ssidAccess == .denied ? "去开启定位权限…" : "显示网络名称…"),
-                    subtitle: model.ssidAccess == .granted ? "系统暂未返回名称，点此重试" :
-                        "macOS 只把网络名称提供给有定位权限的 App",
-                    help: "DuoBar 只用它显示网络名称，不会读取你的位置。",
+            MenuRow(title: model.ssidAccess == .granted ? tr("重新读取网络名称…") :
+                        (model.ssidAccess == .denied ? tr("去开启定位权限…") : tr("显示网络名称…")),
+                    subtitle: model.ssidAccess == .granted ? tr("系统暂未返回名称，点此重试") :
+                        tr("macOS 只把网络名称提供给有定位权限的 App"),
+                    help: tr("DuoBar 只用它显示网络名称，不会读取你的位置。"),
                     action: { model.requestSSIDAccess() }) {
                 IconCircle(symbol: "location.fill", active: false)
             }
         }
         if current != nil || !known.isEmpty {
-            MenuSectionHeader(title: "已知网络")
+            MenuSectionHeader(title: tr("已知网络"))
             if let current {
                 row(currentNetwork(current), connected: true)
             }
             ForEach(known) { row($0, connected: false) }
         } else if model.wifiNetworks.isEmpty && !needsLocationAccess {
-            MenuNote(text: model.wifiScanning ? "正在搜索网络…" : "附近没有找到网络")
+            MenuNote(text: model.wifiScanning ? tr("正在搜索网络…") : tr("附近没有找到网络"))
         }
 
         if !others.isEmpty {
-            MenuRow(title: "其他网络", emphasized: false, action: {
+            MenuRow(title: tr("其他网络"), emphasized: false, action: {
                 if showOthers, let ssid = model.passwordPromptSSID, others.contains(where: { $0.ssid == ssid }) {
                     model.cancelPassword()
                 }
@@ -174,14 +174,14 @@ struct WiFiSection: View {
     /// 已连接网络下面的小字：信号和频段。
     private var currentDetail: String? {
         let network = model.network
-        let parts = [network.link == .none ? "暂无网络路径" : nil, network.signalText, network.band].compactMap { $0 }
+        let parts = [network.link == .none ? tr("暂无网络路径") : nil, network.signalText, network.band].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     private func helpText(_ network: WiFiNetwork, connected: Bool) -> String {
-        if connected { return "已连接" }
-        if network.enterprise { return "企业网络需要在系统设置里用账号加入" }
-        return network.known ? "切换到这个网络" : "加入这个网络"
+        if connected { return tr("已连接") }
+        if network.enterprise { return tr("企业网络需要在系统设置里用账号加入") }
+        return network.known ? tr("切换到这个网络") : tr("加入这个网络")
     }
 }
 
@@ -200,19 +200,19 @@ private struct PasswordEntry: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.red)
             }
-            SecureField("密码", text: $password)
+            SecureField(tr("密码"), text: $password)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit(submit)
                 .onExitCommand { model.cancelPassword() }
-                .help("macOS 不让 App 读取系统保存的 Wi-Fi 密码，所以第一次加入需要在这里输入。")
+                .help(tr("macOS 不让 App 读取系统保存的 Wi-Fi 密码，所以第一次加入需要在这里输入。"))
             HStack(spacing: 8) {
-                Toggle("记住密码", isOn: $remember)
+                Toggle(tr("记住密码"), isOn: $remember)
                     .toggleStyle(.checkbox)
-                    .help("密码存进你的钥匙串，下次加入这个网络就不用再输；可以在设置的“通用”里清除。")
+                    .help(tr("密码存进你的钥匙串，下次加入这个网络就不用再输；可以在设置的“通用”里清除。"))
                 Spacer(minLength: 4)
-                Button("取消") { model.cancelPassword() }
-                Button("加入", action: submit)
+                Button(tr("取消")) { model.cancelPassword() }
+                Button(tr("加入"), action: submit)
                     .keyboardShortcut(.defaultAction)
                     .disabled(password.isEmpty)
             }

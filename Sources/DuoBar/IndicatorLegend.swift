@@ -28,10 +28,10 @@ struct IndicatorLegend: View {
                     .id(current)
                     .transition(.opacity)
             } else {
-                MenuNote(text: "四个位置都是空的。请选择要显示的指示灯。")
+                MenuNote(text: tr("四个位置都是空的。请选择要显示的指示灯。"))
             }
             MenuDivider()
-            MenuItem(title: "选择显示哪些指示灯…") { model.openSettings(page: .indicators) }
+            MenuItem(title: tr("选择显示哪些指示灯…")) { model.openSettings(page: .indicators) }
         }
         .onChange(of: hovered ?? focused) { _, index in model.focusedDot = index }
         .onChange(of: model.panelClosing) { _, closing in
@@ -51,7 +51,7 @@ struct IndicatorLegend: View {
         let tint = (model.indicatorColors ? kind?.tint?.color : nil) ?? Color.primary
         let emphasis = (hovered ?? focused) == index
         let staticDots = reduceMotion
-        let caption = kind.map { model.indicatorText($0) } ?? "未设置"
+        let caption = kind.map { model.indicatorText($0) } ?? tr("未设置")
         return Button {
             guard kind != nil else {
                 model.openSettings(page: .indicators)
@@ -78,7 +78,7 @@ struct IndicatorLegend: View {
                 }
                 .offset(x: expanded ? 0 : (1.5 - CGFloat(index)) * 60, y: expanded ? 0 : -12)
                 .padding(.vertical, 3)
-                Text(kind?.legendTitle ?? "空位")
+                Text(kind?.legendTitle ?? tr("空位"))
                     .font(.system(size: 12, weight: .medium))
                 Text(caption)
                     .font(.system(size: 11))
@@ -101,22 +101,22 @@ struct IndicatorLegend: View {
             if inside { hovered = index }
             else if hovered == index { hovered = nil }
         }
-        .accessibilityLabel("圆点 \(index + 1)，\(kind?.title ?? "空位")")
+        .accessibilityLabel(tr("圆点 \(index + 1)，\(kind?.title ?? tr("空位"))"))
         .accessibilityValue(caption)
-        .help(kind?.summary ?? "设置这个位置的指示灯")
+        .help(kind?.summary ?? tr("设置这个位置的指示灯"))
     }
 }
 
 extension IndicatorKind {
     var legendTitle: String {
         switch self {
-        case .microphone: "麦克风"
-        case .memoryPressure: "内存压力"
-        case .charging: "充电"
-        case .pluggedIn: "外接电源"
-        case .diskLow: "磁盘空间"
-        case .lowPower: "低电量"
-        case .lowBattery: "电量预警"
+        case .microphone: tr("麦克风")
+        case .memoryPressure: tr("内存压力")
+        case .charging: tr("充电")
+        case .pluggedIn: tr("外接电源")
+        case .diskLow: tr("磁盘空间")
+        case .lowPower: tr("低电量")
+        case .lowBattery: tr("电量预警")
         default: title
         }
     }

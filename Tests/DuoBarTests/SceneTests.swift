@@ -131,9 +131,9 @@ struct SceneTests {
         #expect(RecentChanges.Change.path(info) == wired)
         info.link = .none
         let noPath = RecentChanges.Change.path(info)
-        #expect(noPath.title.contains("暂无网络路径"))
+        #expect(L10n.$override.withValue(.simplified) { noPath.title.contains("暂无网络路径") })
         #expect(!String(describing: noPath).contains("Private Wi-Fi"))
-        #expect(RecentChanges.Change.path(.placeholder).title == "暂无网络路径")
+        #expect(L10n.$override.withValue(.simplified) { RecentChanges.Change.path(.placeholder).title == "暂无网络路径" })
     }
 
     @Test("Initial readings, repeated samples and quick fluctuations do not flood history")
@@ -149,7 +149,7 @@ struct SceneTests {
         log.observe(.indicator(.vpn, false), now: start + 1)
         log.observe(.indicator(.vpn, false), now: start + 2)
         #expect(log.entries.count == 2)
-        #expect(log.entries.first?.change.title == "VPN 已断开")
+        #expect(L10n.$override.withValue(.simplified) { log.entries.first?.change.title == "VPN 已断开" })
         log.observe(.indicator(.headphones, true), now: start + 4)
         log.observe(.indicator(.microphone, true), now: start + 5)
         #expect(log.entries.count == 3)

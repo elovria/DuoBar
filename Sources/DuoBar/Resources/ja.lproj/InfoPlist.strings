@@ -1,0 +1,3 @@
+"NSBluetoothAlwaysUsageDescription" = "Bluetoothのオン・オフを確認してインジケータを表示します。機器の検索や接続は行いません。";
+"NSLocationUsageDescription" = "Wi-Fi名の表示にはmacOSの位置情報の許可が必要です。DuoBarは接続中と周辺のネットワーク名だけを表示し、位置情報を取得・保存しません。";
+"NSLocationWhenInUseUsageDescription" = "Wi-Fi名の表示にはmacOSの位置情報の許可が必要です。DuoBarは接続中と周辺のネットワーク名だけを表示し、位置情報を取得・保存しません。";

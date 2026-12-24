@@ -25,9 +25,9 @@ enum WiFiControlError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noInterface: "这台 Mac 没有 Wi-Fi"
-        case .poweredOff: "Wi-Fi 已关闭，请先打开 Wi-Fi"
-        case .notFound: "附近找不到这个网络"
+        case .noInterface: tr("这台 Mac 没有 Wi-Fi")
+        case .poweredOff: tr("Wi-Fi 已关闭，请先打开 Wi-Fi")
+        case .notFound: tr("附近找不到这个网络")
         }
     }
 }

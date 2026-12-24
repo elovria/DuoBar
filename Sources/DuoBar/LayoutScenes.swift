@@ -17,6 +17,16 @@ struct LayoutScene: Identifiable, Equatable, Sendable {
     static let presets = [daily, meeting, development]
 
     var preset: Self? { Self.presets.first { $0.id == id } }
+    // 内置场景只翻译展示名称，存储及用户自定义名称始终保留原值。
+    var displayName: String {
+        switch id {
+        case Self.daily.id: tr("日常")
+        case Self.meeting.id: tr("会议")
+        case Self.development.id: tr("开发")
+        default: name
+        }
+    }
+
     var symbol: String {
         switch id {
         case Self.daily.id: "sun.max.fill"
@@ -34,8 +44,8 @@ extension IconLayout {
     var summary: String {
         Slot.allCases.compactMap { slot -> String? in
             switch self[slot] {
-            case .indicators: "指示灯"
-            case .metric(.network) where slot == .dots: "网络信号"
+            case .indicators: tr("指示灯")
+            case .metric(.network) where slot == .dots: tr("网络信号")
             case let .metric(kind): kind.shortTitle
             case nil: nil
             }
@@ -117,10 +127,13 @@ struct SceneBook: Equatable, Sendable {
         return name
     }
 
-    func canSave(_ name: String) -> Bool { Self.validName(name, in: scenes) != nil }
+    func canSave(_ text: String) -> Bool {
+        guard let name = Self.validName(text, in: scenes) else { return false }
+        return !LayoutScene.presets.contains { $0.displayName.localizedCaseInsensitiveCompare(name) == .orderedSame }
+    }
 
     mutating func duplicate(as name: String) {
-        guard let name = Self.validName(name, in: scenes) else { return }
+        guard canSave(name), let name = Self.validName(name, in: scenes) else { return }
         let new = LayoutScene(id: UUID().uuidString, name: name, layout: current.layout)
         scenes.append(new)
         choose(new.id)

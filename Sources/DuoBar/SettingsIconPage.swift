@@ -9,16 +9,16 @@ struct IconSettingsPage: View {
     var body: some View {
         Section {
             IconPreview(model: model)
-            Picker("正在编辑", selection: Binding(
+            Picker(tr("正在编辑"), selection: Binding(
                 get: { model.sceneBook.current.id },
                 set: { model.chooseScene($0) }
             )) {
                 ForEach(model.sceneBook.scenes) { scene in
-                    Text(scene.name).tag(scene.id)
+                    Text(scene.displayName).tag(scene.id)
                 }
             }
         } footer: {
-            SectionNote("点胶囊慢放拆分动画。下方修改会自动存入所选场景。")
+            SectionNote(tr("点胶囊慢放拆分动画。下方修改会自动存入所选场景。"))
         }
 
         Section {
@@ -26,10 +26,10 @@ struct IconSettingsPage: View {
                 slotRow(slot)
             }
         } header: {
-            Text("三个位置")
+            Text(tr("三个位置"))
         } footer: {
-            SectionNote("按住一行拖到另一行上，可以交换两个位置。") {
-                Button("恢复默认") {
+            SectionNote(tr("按住一行拖到另一行上，可以交换两个位置。")) {
+                Button(tr("恢复默认")) {
                     withAnimation(.snappy) { model.resetLayout() }
                 }
             }
@@ -41,17 +41,17 @@ struct IconSettingsPage: View {
                     IndicatorDotRow(model: model, index: index, dropTarget: $dropTarget)
                 }
             } header: {
-                Text("独立指示灯")
+                Text(tr("独立指示灯"))
             } footer: {
-                SectionNote("底部 4 个圆点各自显示一项开关状态，按住一行拖到另一行上可以交换。")
+                SectionNote(tr("底部 4 个圆点各自显示一项开关状态，按住一行拖到另一行上可以交换。"))
             }
         }
 
         Section {
             sizeRow
-            Toggle("自动适应较矮的菜单栏", isOn: $model.fitMenuBar)
+            Toggle(tr("自动适应较矮的菜单栏"), isOn: $model.fitMenuBar)
             if model.effectiveIconScale < model.iconScale {
-                Text("当前显示 \(Int((model.effectiveIconScale * 100).rounded()))%，断开较矮的外接屏后恢复偏好。")
+                Text(tr("当前显示 \(Int((model.effectiveIconScale * 100).rounded()))%，断开较矮的外接屏后恢复偏好。"))
                     .foregroundStyle(.secondary)
                     .font(.callout)
             }
@@ -64,10 +64,10 @@ struct IconSettingsPage: View {
                 }
             }
         } header: {
-            Text("图标大小")
+            Text(tr("图标大小"))
         } footer: {
-            SectionNote("拖动滑块无级调节，菜单栏里的图标会跟着变化。") {
-                Button("恢复 100%") {
+            SectionNote(tr("拖动滑块无级调节，菜单栏里的图标会跟着变化。")) {
+                Button(tr("恢复 100%")) {
                     withAnimation(.snappy) { model.iconScale = 1 }
                 }
                 .disabled(abs(model.iconScale - 1) < 0.005)
@@ -76,34 +76,34 @@ struct IconSettingsPage: View {
 
         Section {
             Toggle(isOn: $model.batteryColors) {
-                Text("电量变色")
-                Text("电量不高于 20% 且没接电源时变红，低电量模式时变黄。电量放在哪个位置都会变色。")
+                Text(tr("电量变色"))
+                Text(tr("电量不高于 20% 且没接电源时变红，低电量模式时变黄。电量放在哪个位置都会变色。"))
             }
-            Toggle("接着电源时显示绿色", isOn: $model.chargingGreen)
+            Toggle(tr("接着电源时显示绿色"), isOn: $model.chargingGreen)
                 .disabled(!model.batteryColors)
             LabeledContent {
                 HStack {
-                    Button("预览") { model.onPreviewPlugIn?() }
+                    Button(tr("预览")) { model.onPreviewPlugIn?() }
                         .disabled(!model.canAnimatePlugIn || reduceMotion)
-                        .accessibilityLabel("在菜单栏预览接电动画")
+                        .accessibilityLabel(tr("在菜单栏预览接电动画"))
                         .accessibilityIdentifier("settings.previewPlugIn")
-                    Toggle("菜单栏接电动画", isOn: $model.menuPlugInAnimation)
+                    Toggle(tr("菜单栏接电动画"), isOn: $model.menuPlugInAnimation)
                         .toggleStyle(.switch)
                         .labelsHidden()
                         .accessibilityIdentifier("settings.menuPlugInAnimation")
                 }
             } label: {
-                Text("菜单栏接电动画")
-                Text("外圈显示电量时，接入电源会在菜单栏图标上播放一次。")
+                Text(tr("菜单栏接电动画"))
+                Text(tr("外圈显示电量时，接入电源会在菜单栏图标上播放一次。"))
             }
             Toggle(isOn: $model.indicatorColors) {
-                Text("指示灯亮起时用各自的颜色")
-                Text("比如蓝牙蓝色、麦克风橙色、静音红色。")
+                Text(tr("指示灯亮起时用各自的颜色"))
+                Text(tr("比如蓝牙蓝色、麦克风橙色、静音红色。"))
             }
         } header: {
-            Text("颜色与动画")
+            Text(tr("颜色与动画"))
         } footer: {
-            SectionNote("图标带颜色时，DuoBar 会按菜单栏的深浅自己选择黑色或白色。")
+            SectionNote(tr("图标带颜色时，DuoBar 会按菜单栏的深浅自己选择黑色或白色。"))
         }
     }
 
@@ -115,7 +115,7 @@ struct IconSettingsPage: View {
             set: { value in withAnimation(.snappy) { model.setContent(value, for: slot) } }
         )) {
             if model.layout.canClear(slot) {
-                Text("不显示").tag(SlotContent?.none)
+                Text(tr("不显示")).tag(SlotContent?.none)
                 Divider()
             }
             ForEach(MetricKind.allCases) { kind in
@@ -134,7 +134,7 @@ struct IconSettingsPage: View {
             }
         }
         .dragRow(id: "slot:\(slot.rawValue)", target: $dropTarget,
-                 preview: model.layout[slot]?.title ?? "不显示") { source in
+                 preview: model.layout[slot]?.title ?? tr("不显示")) { source in
             guard source.hasPrefix("slot:"), let raw = Int(source.dropFirst(5)),
                   let from = Slot(rawValue: raw), from != slot
             else { return false }
@@ -145,7 +145,7 @@ struct IconSettingsPage: View {
     // MARK: - 大小
 
     private var sizeRow: some View {
-        LabeledContent("大小") {
+        LabeledContent(tr("大小")) {
             HStack(spacing: 8) {
                 Image(systemName: "circle")
                     .imageScale(.small)
@@ -166,7 +166,7 @@ struct IconSettingsPage: View {
         guard let bar = model.menuBarHeight else { return nil }
         let icon = MenuBarIcon.metrics(scale: model.effectiveIconScale).contentHeight
         guard icon > bar else { return nil }
-        return "有屏幕的菜单栏只有 \(Int(bar)) 点高，图标超出的部分会被裁掉。"
+        return tr("有屏幕的菜单栏只有 \(Int(bar)) 点高，图标超出的部分会被裁掉。")
     }
 }
 
@@ -218,7 +218,7 @@ private struct IconPreview: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("点击预览打开面板时的拆分动画")
+        .help(tr("点击预览打开面板时的拆分动画"))
     }
 
     private var menuBars: some View {

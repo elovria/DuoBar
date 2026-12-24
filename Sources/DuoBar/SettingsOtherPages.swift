@@ -9,7 +9,7 @@ struct MenuBarSettingsPage: View {
 
     var body: some View {
         Section {
-            Picker("显示位置", selection: $model.percentMode.animation(.spring(duration: 0.35))) {
+            Picker(tr("显示位置"), selection: $model.percentMode.animation(.spring(duration: 0.35))) {
                 ForEach(PercentMode.allCases) { mode in
                     Text(mode.title).tag(mode)
                 }
@@ -17,14 +17,14 @@ struct MenuBarSettingsPage: View {
             PercentPreview(model: model)
             if model.percentMode == .onRing, model.layout[.ring] == nil {
                 Label {
-                    Text("“圆环顶部”需要先在“图标”页里显示外圈圆环。")
+                    Text(tr("“圆环顶部”需要先在“图标”页里显示外圈圆环。"))
                 } icon: {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }
         } header: {
-            Text("电量百分比")
+            Text(tr("电量百分比"))
         } footer: {
             SectionNote(model.percentMode.detail)
         }
@@ -34,17 +34,17 @@ struct MenuBarSettingsPage: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
         } header: {
-            Text("图标位置")
+            Text(tr("图标位置"))
         } footer: {
-            SectionNote("按住 ⌘，把菜单栏里的 DuoBar 图标拖到想要的位置（比如控制中心左边），macOS 会记住。")
+            SectionNote(tr("按住 ⌘，把菜单栏里的 DuoBar 图标拖到想要的位置（比如控制中心左边），macOS 会记住。"))
         }
 
         Section {
             LabeledContent {
-                Button("打开菜单栏设置…") { model.openMenuBarSettings() }
+                Button(tr("打开菜单栏设置…")) { model.openMenuBarSettings() }
             } label: {
-                Text("系统自带的 Wi-Fi 和电池图标")
-                Text("macOS 不允许其他 App 移除系统图标。想只留下 DuoBar，需要在“系统设置 › 菜单栏”里把它们关掉。")
+                Text(tr("系统自带的 Wi-Fi 和电池图标"))
+                Text(tr("macOS 不允许其他 App 移除系统图标。想只留下 DuoBar，需要在“系统设置 › 菜单栏”里把它们关掉。"))
             }
         }
     }
@@ -53,10 +53,10 @@ struct MenuBarSettingsPage: View {
 private extension PercentMode {
     var detail: String {
         switch self {
-        case .never: "菜单栏里只显示图标。"
-        case .whenLow: "电量不高于 20% 时，在图标左边显示百分比。"
-        case .always: "一直在图标左边显示百分比。"
-        case .onRing: "百分比嵌在外圈圆环顶部的开口里，切换时圆环会让出位置。"
+        case .never: tr("菜单栏里只显示图标。")
+        case .whenLow: tr("电量不高于 20% 时，在图标左边显示百分比。")
+        case .always: tr("一直在图标左边显示百分比。")
+        case .onRing: tr("百分比嵌在外圈圆环顶部的开口里，切换时圆环会让出位置。")
         }
     }
 }
@@ -234,17 +234,17 @@ struct UpdatesSettingsPage: View {
 
         Section {
             Toggle(isOn: $model.autoCheckUpdates) {
-                Text("每天检查一次更新")
-                Text("向 GitHub 查询最新版本，不会发送任何个人信息。发现新版本时，面板里会出现提示。")
+                Text(tr("每天检查一次更新"))
+                Text(tr("向 GitHub 查询最新版本，不会发送任何个人信息。发现新版本时，面板里会出现提示。"))
             }
         }
 
         Section {
             LabeledContent {
-                Link("在 GitHub 上查看", destination: UpdateChecker.releasesPage)
+                Link(tr("在 GitHub 上查看"), destination: UpdateChecker.releasesPage)
             } label: {
-                Text("所有版本")
-                Text("每个版本的更新内容和安装包都在 GitHub 的发布页面上。")
+                Text(tr("所有版本"))
+                Text(tr("每个版本的更新内容和安装包都在 GitHub 的发布页面上。"))
             }
         }
     }
@@ -274,18 +274,18 @@ struct UpdatesSettingsPage: View {
     private var statusText: String {
         switch model.updateStatus {
         case .checking:
-            return "正在检查…"
+            return tr("正在检查…")
         case .upToDate:
-            return "已经是最新版本"
+            return tr("已经是最新版本")
         case let .available(release):
-            return "发现新版本 \(release.version)"
+            return tr("发现新版本 \(release.version)")
         case let .downloading(release):
-            return "正在下载 \(release.version)…"
+            return tr("正在下载 \(release.version)…")
         case let .installing(release):
-            return "正在安装 \(release.version)，完成后会自动重新打开…"
+            return tr("正在安装 \(release.version)，完成后会自动重新打开…")
         case .idle:
-            guard let last = model.lastUpdateCheck else { return "还没有检查过" }
-            return "上次检查：\(last.formatted(.relative(presentation: .named)))"
+            guard let last = model.lastUpdateCheck else { return tr("还没有检查过") }
+            return tr("上次检查：\(last.formatted(.relative(presentation: .named).locale(L10n.locale)))")
         }
     }
 
@@ -294,10 +294,10 @@ struct UpdatesSettingsPage: View {
         switch model.updateStatus {
         case .available:
             VStack(alignment: .trailing, spacing: 6) {
-                Button("立即更新") { model.installUpdate() }
+                Button(tr("立即更新")) { model.installUpdate() }
                     .buttonStyle(.borderedProminent)
-                    .help("下载并校验新版本，替换当前的 DuoBar 后自动重新打开")
-                Button("查看更新内容") { model.openReleasePage() }
+                    .help(tr("下载并校验新版本，替换当前的 DuoBar 后自动重新打开"))
+                Button(tr("查看更新内容")) { model.openReleasePage() }
                     .buttonStyle(.link)
                     .font(.subheadline)
             }
@@ -305,7 +305,7 @@ struct UpdatesSettingsPage: View {
             ProgressView()
                 .controlSize(.small)
         case .idle, .upToDate:
-            Button("检查更新") {
+            Button(tr("检查更新")) {
                 Task { await model.checkForUpdates(manual: true) }
             }
         }
@@ -323,35 +323,43 @@ struct GeneralSettingsPage: View {
     private static let issues = URL(string: "https://github.com/\(UpdateChecker.repository)/issues")!
 
     var body: some View {
-        Section("面板") {
+        Section {
+            Picker(tr("语言"), selection: $model.language) {
+                ForEach(AppLanguage.allCases, id: \.self) { option in
+                    Text(option.title).tag(option)
+                }
+            }
+            .accessibilityIdentifier("settings.language")
+        }
+
+        Section(tr("面板")) {
             Toggle(isOn: $model.showWiFiControls) {
-                Text("显示 Wi-Fi 开关和附近的网络")
-                Text("展开 Wi-Fi 后才搜索附近的网络。默认点整行都打开详情。")
+                Text(tr("显示 Wi-Fi 开关和附近的网络"))
+                Text(tr("展开 Wi-Fi 后才搜索附近的网络。默认点整行都打开详情。"))
             }
             if model.showWiFiControls {
                 Toggle(isOn: $model.quickWiFiToggle) {
-                    Text("点击圆形图标直接开关 Wi-Fi")
-                    Text("开启后，点击网络名称仍然只展开详情。")
+                    Text(tr("点击圆形图标直接开关 Wi-Fi"))
+                    Text(tr("开启后，点击网络名称仍然只展开详情。"))
                 }
             }
         }
 
         if !model.rememberedWiFi.isEmpty {
             Section {
-                LabeledContent("已记住密码的网络") {
-                    Text("\(model.rememberedWiFi.count) 个")
+                LabeledContent(tr("已记住密码的网络")) {
+                    Text(tr("\(model.rememberedWiFi.count) 个"))
                 }
-                Button("忘记全部") { model.forgetWiFiPasswords() }
+                Button(tr("忘记全部")) { model.forgetWiFiPasswords() }
             } header: {
-                Text("Wi-Fi 密码")
+                Text(tr("Wi-Fi 密码"))
             } footer: {
-                SectionNote("macOS 不让 App 读取系统保存的 Wi-Fi 密码，所以第一次加入加密网络时 DuoBar 会问一次。"
-                            + "勾选“记住密码”后，密码存进你的钥匙串，下次加入同一个网络就不用再输。实测钥匙串不会把这些密码和同一台 Mac 上的其他程序隔开，介意的话可以不勾选。")
+                SectionNote(tr("macOS 不让 App 读取系统保存的 Wi-Fi 密码，所以第一次加入加密网络时 DuoBar 会问一次。勾选“记住密码”后，密码存进你的钥匙串，下次加入同一个网络就不用再输。实测钥匙串不会把这些密码和同一台 Mac 上的其他程序隔开，介意的话可以不勾选。"))
             }
         }
 
-        Section("启动") {
-            Toggle("登录时自动启动", isOn: Binding(
+        Section(tr("启动")) {
+            Toggle(tr("登录时自动启动"), isOn: Binding(
                 get: { model.launchAtLogin },
                 set: { model.setLaunchAtLogin($0) }
             ))
@@ -369,27 +377,27 @@ struct GeneralSettingsPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("DuoBar")
                         .font(.headline)
-                    Text("版本 \(UpdateChecker.currentVersion)")
+                    Text(tr("版本 \(UpdateChecker.currentVersion)"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                    Text("把 iPhone Duo 外屏的三合一状态图标搬到 Mac 菜单栏。")
+                    Text(tr("用一个菜单栏图标查看电量、网络和系统状态。"))
                         .font(.subheadline)
                 }
             }
             .padding(.vertical, 4)
-            LabeledContent("作者") {
+            LabeledContent(tr("作者")) {
                 Link("elovria", destination: Self.author)
             }
-            LabeledContent("项目主页") {
-                Link("在 GitHub 上查看", destination: Self.homepage)
+            LabeledContent(tr("项目主页")) {
+                Link(tr("在 GitHub 上查看"), destination: Self.homepage)
             }
-            LabeledContent("反馈问题") {
-                Link("提交到 GitHub", destination: Self.issues)
+            LabeledContent(tr("反馈问题")) {
+                Link(tr("提交到 GitHub"), destination: Self.issues)
             }
         } header: {
-            Text("关于")
+            Text(tr("关于"))
         } footer: {
-            SectionNote("DuoBar 是独立的非官方项目，与 Apple Inc. 没有关联。")
+            SectionNote(tr("DuoBar 是独立的非官方项目，与 Apple Inc. 没有关联。"))
         }
     }
 }

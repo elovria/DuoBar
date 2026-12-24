@@ -8,30 +8,30 @@ enum MetricKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .battery: "电量"
-        case .network: "网络"
-        case .cpu: "CPU 占用"
-        case .gpu: "GPU 占用"
-        case .memory: "内存占用"
-        case .disk: "磁盘空间"
-        case .throughput: "网速"
-        case .volume: "音量"
-        case .accessory: "蓝牙外设电量"
+        case .battery: tr("电量")
+        case .network: tr("网络")
+        case .cpu: tr("CPU 占用")
+        case .gpu: tr("GPU 占用")
+        case .memory: tr("内存占用")
+        case .disk: tr("磁盘空间")
+        case .throughput: tr("网速")
+        case .volume: tr("音量")
+        case .accessory: tr("蓝牙外设电量")
         }
     }
 
     /// 面板里图标下方的小字。
     var shortTitle: String {
         switch self {
-        case .battery: "电量"
-        case .network: "网络"
+        case .battery: tr("电量")
+        case .network: tr("网络")
         case .cpu: "CPU"
         case .gpu: "GPU"
-        case .memory: "内存"
-        case .disk: "磁盘"
-        case .throughput: "网速"
-        case .volume: "音量"
-        case .accessory: "外设"
+        case .memory: tr("内存")
+        case .disk: tr("磁盘")
+        case .throughput: tr("网速")
+        case .volume: tr("音量")
+        case .accessory: tr("外设")
         }
     }
 
@@ -51,15 +51,15 @@ enum MetricKind: String, CaseIterable, Identifiable, Sendable {
 
     var summary: String {
         switch self {
-        case .battery: "内置电池的剩余电量。放在外圈时，充电显示闪电，接着电源但没在充电显示插头。"
-        case .network: "当前连接方式（Wi-Fi、以太网、个人热点）。数值是 Wi-Fi 信号强度，有线网络算满格。"
-        case .cpu: "所有核心的平均占用率，每 2 秒更新。"
-        case .gpu: "图形处理器的占用率，每 2 秒更新。"
-        case .memory: "已用内存（App 内存 + 联动内存 + 被压缩的内存）占总内存的比例。"
-        case .disk: "启动磁盘已用空间的比例，每分钟更新。"
-        case .throughput: "所有网卡上传加下载的总速度，从 1 KB/s 到 100 MB/s 按数量级显示。"
-        case .volume: "当前输出设备的音量，静音时变暗。"
-        case .accessory: "妙控键盘、鼠标、触控板等蓝牙外设里最低的电量。读不到 AirPods 的电量。"
+        case .battery: tr("内置电池的剩余电量。放在外圈时，充电显示闪电，接着电源但没在充电显示插头。")
+        case .network: tr("当前连接方式（Wi-Fi、以太网、个人热点）。数值是 Wi-Fi 信号强度，有线网络算满格。")
+        case .cpu: tr("所有核心的平均占用率，每 2 秒更新。")
+        case .gpu: tr("图形处理器的占用率，每 2 秒更新。")
+        case .memory: tr("已用内存（App 内存 + 联动内存 + 被压缩的内存）占总内存的比例。")
+        case .disk: tr("启动磁盘已用空间的比例，每分钟更新。")
+        case .throughput: tr("所有网卡上传加下载的总速度，从 1 KB/s 到 100 MB/s 按数量级显示。")
+        case .volume: tr("当前输出设备的音量，静音时变暗。")
+        case .accessory: tr("妙控键盘、鼠标、触控板等蓝牙外设里最低的电量。读不到 AirPods 的电量。")
         }
     }
 }
@@ -72,17 +72,17 @@ enum Slot: Int, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .ring: "外圈圆环"
-        case .center: "中间"
-        case .dots: "底部圆点"
+        case .ring: tr("外圈圆环")
+        case .center: tr("中间")
+        case .dots: tr("底部圆点")
         }
     }
 
     var hint: String {
         switch self {
-        case .ring: "按比例填满圆环"
-        case .center: "显示图标或数字"
-        case .dots: "按档位点亮，或每个点单独显示一项"
+        case .ring: tr("按比例填满圆环")
+        case .center: tr("显示图标或数字")
+        case .dots: tr("按档位点亮，或每个点单独显示一项")
         }
     }
 }
@@ -100,7 +100,7 @@ enum SlotContent: Hashable, Sendable {
     var title: String {
         switch self {
         case let .metric(kind): kind.title
-        case .indicators: "独立指示灯"
+        case .indicators: tr("独立指示灯")
         }
     }
 
@@ -258,9 +258,9 @@ struct MetricReading: Sendable, Equatable {
     /// 直接指定点亮几个圆点（网络信号）；nil 时按 level 换算。
     var dots: Int?
 
-    static func unavailable(_ note: String = "暂无数据", value: String = "—") -> MetricReading {
+    static func unavailable(_ note: String = tr("暂无数据"), value: String = "—") -> MetricReading {
         MetricReading(level: 0, active: false, value: value, compact: "–",
-                      rows: [DetailRow(label: "状态", value: note)])
+                      rows: [DetailRow(label: tr("状态"), value: note)])
     }
 
     var litDots: Int {

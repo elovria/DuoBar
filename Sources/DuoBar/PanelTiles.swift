@@ -99,7 +99,7 @@ struct PanelTiles: View {
 
     private func info(for content: SlotContent) -> TileInfo {
         switch content {
-        case .metric(.network): return networkInfo(title: model.network.link == .ethernet ? "网络" : "Wi-Fi")
+        case .metric(.network): return networkInfo(title: model.network.link == .ethernet ? tr("网络") : "Wi-Fi")
         case .metric(.battery): return batteryInfo
         case .metric(.volume): return volumeInfo
         case let .metric(kind): return TileInfo(title: kind.title, subtitle: model.reading(kind).value)
@@ -114,7 +114,7 @@ struct PanelTiles: View {
             title: title, subtitle: network.headline,
             active: network.link != .none && network.link != .other || network.wifiAssociated,
             iconAction: canToggle ? { model.setWiFiPower(!network.wifiPowered) } : nil,
-            iconHelp: network.wifiPowered ? "关闭 Wi-Fi" : "打开 Wi-Fi"
+            iconHelp: network.wifiPowered ? tr("关闭 Wi-Fi") : tr("打开 Wi-Fi")
         )
     }
 
@@ -122,20 +122,20 @@ struct PanelTiles: View {
         let battery = model.battery
         let tint: Color? = if battery.lowPowerMode { .yellow } else if battery.power != .battery { .green }
             else if battery.isLow { .red } else { nil }
-        return TileInfo(title: battery.hasBattery ? "电池" : "电源", subtitle: battery.summary(limit: model.chargeLimit, starting: model.chargeStarting),
+        return TileInfo(title: battery.hasBattery ? tr("电池") : tr("电源"), subtitle: battery.summary(limit: model.chargeLimit, starting: model.chargeStarting),
                         active: battery.power != .battery, tint: tint)
     }
 
     private var volumeInfo: TileInfo {
         let muted = model.indicatorStates[.muted] == true
-        return TileInfo(title: "声音", subtitle: model.reading(.volume).value, active: !muted,
-                        iconAction: { model.setMuted(!muted) }, iconHelp: muted ? "取消静音" : "静音")
+        return TileInfo(title: tr("声音"), subtitle: model.reading(.volume).value, active: !muted,
+                        iconAction: { model.setMuted(!muted) }, iconHelp: muted ? tr("取消静音") : tr("静音"))
     }
 
     private var indicatorsInfo: TileInfo {
         let kinds = model.layout.indicators.compactMap { $0 }
         let lit = kinds.filter { model.indicatorStates[$0] == true }
-        return TileInfo(title: "指示灯", subtitle: lit.isEmpty ? nil : lit.map(\.title).joined(separator: "、"),
+        return TileInfo(title: tr("指示灯"), subtitle: lit.isEmpty ? nil : lit.map(\.title).joined(separator: L10n.listSeparator),
                         active: !lit.isEmpty)
     }
 }

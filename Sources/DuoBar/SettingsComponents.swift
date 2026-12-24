@@ -111,7 +111,7 @@ struct PlacementMenu<Items: View>: View {
     @ViewBuilder let items: () -> Items
 
     var body: some View {
-        Menu(places.isEmpty ? "未使用" : places.joined(separator: "、"), content: items)
+        Menu(places.isEmpty ? tr("未使用") : places.joined(separator: L10n.listSeparator), content: items)
             .fixedSize()
             // 留出固定的宽度，各行左边的数值才能对齐。
             .frame(minWidth: 96, alignment: .trailing)
@@ -216,7 +216,7 @@ struct IndicatorDotRow: View {
             }
         )) {
             if model.layout.canClearIndicator(at: index) {
-                Text("空着").tag(IndicatorKind?.none)
+                Text(tr("空着")).tag(IndicatorKind?.none)
                 Divider()
             }
             ForEach(IndicatorKind.allCases) { kind in
@@ -230,13 +230,13 @@ struct IndicatorDotRow: View {
             HStack(spacing: 10) {
                 DotDiagram(index: index)
                     .frame(width: 26, height: 16)
-                Text("圆点 \(index + 1)")
+                Text(tr("圆点 \(index + 1)"))
                 if let current {
                     IndicatorBadge(kind: current, on: model.indicatorStates[current] == true, size: 18)
                 }
             }
         }
-        .dragRow(id: "dot:\(index)", target: $dropTarget, preview: current?.title ?? "空着") { source in
+        .dragRow(id: "dot:\(index)", target: $dropTarget, preview: current?.title ?? tr("空着")) { source in
             if source.hasPrefix("dot:"), let from = Int(source.dropFirst(4)), from != index {
                 withAnimation(.snappy) { model.swapIndicators(from, index) }
                 return true

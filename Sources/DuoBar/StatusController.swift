@@ -218,7 +218,7 @@ final class StatusController: NSObject {
             button.imagePosition = title.isEmpty ? .imageOnly : .imageTrailing
         }
         let summary = model.accessibilitySummary
-        let tip = model.enablePeek && !model.peeking ? summary + "\n按住 ⌥ 临时查看" : summary
+        let tip = model.enablePeek && !model.peeking ? summary + "\n" + tr("按住 ⌥ 临时查看") : summary
         if button.toolTip != tip {
             button.toolTip = tip
             button.setAccessibilityLabel(summary)

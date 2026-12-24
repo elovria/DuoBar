@@ -31,7 +31,7 @@ enum WiFiPasswords {
         SecItemDelete(query as CFDictionary)
         var item = query
         item[kSecValueData as String] = data
-        item[kSecAttrLabel as String] = "DuoBar：\(ssid) 的 Wi-Fi 密码"
+        item[kSecAttrLabel as String] = tr("DuoBar：\(ssid) 的 Wi-Fi 密码")
         SecItemAdd(item as CFDictionary, nil)
     }
 

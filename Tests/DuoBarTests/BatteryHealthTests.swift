@@ -19,7 +19,7 @@ struct BatteryHealthTests {
         let health = try #require(parse(report(capacity: "87%", cycles: "123")))
         #expect(health.maximumCapacity == 87)
         #expect(health.cycleCount == 123)
-        #expect(health.summary == "87% · 循环 123 次")
+        #expect(L10n.$override.withValue(.simplified) { health.summary == "87% · 循环 123 次" })
         let full = try #require(parse(report(capacity: "100%", cycles: "0")))
         #expect(full.maximumCapacity == 100)
         #expect(full.cycleCount == 0)
@@ -43,7 +43,7 @@ struct BatteryHealthTests {
     func invalidCapacityKeepsCycleCount(_ capacity: String) {
         let health = parse(report(capacity: capacity, cycles: "42"))
         #expect(health == BatteryHealth(maximumCapacity: nil, cycleCount: 42))
-        #expect(health?.summary == "最大容量未知 · 循环 42 次")
+        #expect(L10n.$override.withValue(.simplified) { health?.summary == "最大容量未知 · 循环 42 次" })
         #expect(parse(report(capacity: capacity)) == nil)
     }
 

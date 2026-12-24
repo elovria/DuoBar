@@ -31,55 +31,55 @@ enum IndicatorKind: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .bluetooth: "蓝牙"
+        case .bluetooth: tr("蓝牙")
         case .wifi: "Wi-Fi"
-        case .internet: "网络路径"
+        case .internet: tr("网络路径")
         case .vpn: "VPN"
-        case .hotspot: "个人热点"
-        case .ethernet: "有线网络"
-        case .headphones: "蓝牙音频"
-        case .microphone: "麦克风使用中"
-        case .muted: "静音"
-        case .charging: "正在充电"
-        case .pluggedIn: "接着电源"
-        case .lowPower: "低电量模式"
-        case .lowBattery: "电量低"
-        case .externalDisplay: "外接显示器"
-        case .capsLock: "大写锁定"
-        case .memoryPressure: "内存紧张"
-        case .diskLow: "磁盘快满"
+        case .hotspot: tr("个人热点")
+        case .ethernet: tr("有线网络")
+        case .headphones: tr("蓝牙音频")
+        case .microphone: tr("麦克风使用中")
+        case .muted: tr("静音")
+        case .charging: tr("正在充电")
+        case .pluggedIn: tr("接着电源")
+        case .lowPower: tr("低电量模式")
+        case .lowBattery: tr("电量低")
+        case .externalDisplay: tr("外接显示器")
+        case .capsLock: tr("大写锁定")
+        case .memoryPressure: tr("内存紧张")
+        case .diskLow: tr("磁盘快满")
         }
     }
 
     var summary: String {
         switch self {
-        case .bluetooth: "蓝牙打开时亮。第一次使用时系统会询问蓝牙权限，DuoBar 只读取开关状态。"
-        case .wifi: "Wi-Fi 打开时亮。"
-        case .internet: "有可用的网络连接时亮。"
-        case .vpn: "连着 VPN 时亮。"
-        case .hotspot: "正在通过 iPhone 个人热点上网时亮。"
-        case .ethernet: "主要连接是有线网络时亮。"
-        case .headphones: "声音从蓝牙设备（比如 AirPods）播放时亮。"
-        case .microphone: "有 App 正在使用麦克风时亮。"
-        case .muted: "输出设备静音时亮。"
-        case .charging: "正在充电时亮。"
-        case .pluggedIn: "接着电源适配器时亮（包括已充满）。"
-        case .lowPower: "打开低电量模式时亮。"
-        case .lowBattery: "电量不高于 20% 且没接电源时亮。"
-        case .externalDisplay: "连接了外接显示器时亮。"
-        case .capsLock: "大写锁定打开时亮。"
-        case .memoryPressure: "系统内存压力偏高或紧张时亮。"
-        case .diskLow: "启动磁盘可用空间少于 10% 时亮。"
+        case .bluetooth: tr("蓝牙打开时亮。第一次使用时系统会询问蓝牙权限，DuoBar 只读取开关状态。")
+        case .wifi: tr("Wi-Fi 打开时亮。")
+        case .internet: tr("有可用的网络连接时亮。")
+        case .vpn: tr("连着 VPN 时亮。")
+        case .hotspot: tr("正在通过 iPhone 个人热点上网时亮。")
+        case .ethernet: tr("主要连接是有线网络时亮。")
+        case .headphones: tr("声音从蓝牙设备（比如 AirPods）播放时亮。")
+        case .microphone: tr("有 App 正在使用麦克风时亮。")
+        case .muted: tr("输出设备静音时亮。")
+        case .charging: tr("正在充电时亮。")
+        case .pluggedIn: tr("接着电源适配器时亮（包括已充满）。")
+        case .lowPower: tr("打开低电量模式时亮。")
+        case .lowBattery: tr("电量不高于 20% 且没接电源时亮。")
+        case .externalDisplay: tr("连接了外接显示器时亮。")
+        case .capsLock: tr("大写锁定打开时亮。")
+        case .memoryPressure: tr("系统内存压力偏高或紧张时亮。")
+        case .diskLow: tr("启动磁盘可用空间少于 10% 时亮。")
         }
     }
 
     /// 设置里按这个分组列出，和 README 的分类一致。
     var group: String {
         switch self {
-        case .bluetooth, .wifi, .internet, .vpn, .hotspot, .ethernet: "网络"
-        case .headphones, .microphone, .muted: "声音"
-        case .charging, .pluggedIn, .lowPower, .lowBattery: "电源"
-        case .externalDisplay, .capsLock, .memoryPressure, .diskLow: "其他"
+        case .bluetooth, .wifi, .internet, .vpn, .hotspot, .ethernet: tr("网络")
+        case .headphones, .microphone, .muted: tr("声音")
+        case .charging, .pluggedIn, .lowPower, .lowBattery: tr("电源")
+        case .externalDisplay, .capsLock, .memoryPressure, .diskLow: tr("其他")
         }
     }
 
@@ -121,15 +121,15 @@ enum IndicatorKind: String, CaseIterable, Identifiable, Sendable {
     }
 
     func stateText(_ on: Bool?) -> String {
-        guard let on else { return "未知" }
+        guard let on else { return tr("未知") }
         switch self {
-        case .bluetooth, .wifi: return on ? "已打开" : "已关闭"
-        case .internet, .vpn, .ethernet, .headphones, .externalDisplay: return on ? "已连接" : "未连接"
-        case .hotspot, .microphone: return on ? "正在使用" : "未使用"
-        case .muted, .lowPower, .capsLock: return on ? "已开启" : "未开启"
-        case .charging: return on ? "是" : "否"
-        case .pluggedIn: return on ? "已接通" : "未接通"
-        case .lowBattery, .memoryPressure, .diskLow: return on ? "是" : "正常"
+        case .bluetooth, .wifi: return on ? tr("已打开") : tr("已关闭")
+        case .internet, .vpn, .ethernet, .headphones, .externalDisplay: return on ? tr("已连接") : tr("未连接")
+        case .hotspot, .microphone: return on ? tr("正在使用") : tr("未使用")
+        case .muted, .lowPower, .capsLock: return on ? tr("已开启") : tr("未开启")
+        case .charging: return on ? tr("是") : tr("否")
+        case .pluggedIn: return on ? tr("已接通") : tr("未接通")
+        case .lowBattery, .memoryPressure, .diskLow: return on ? tr("是") : tr("正常")
         }
     }
 

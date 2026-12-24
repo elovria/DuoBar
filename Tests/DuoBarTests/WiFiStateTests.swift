@@ -114,7 +114,7 @@ struct WiFiStateTests {
         info.wifiAssociated = true
         info.ssid = "Fixture"
         info.link = .none
-        #expect(info.headline == "暂无网络路径 · Fixture")
+        #expect(L10n.$override.withValue(.simplified) { info.headline == "暂无网络路径 · Fixture" })
         info.link = .wifi
         #expect(info.headline == "Fixture")
     }

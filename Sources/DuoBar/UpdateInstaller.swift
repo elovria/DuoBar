@@ -23,19 +23,19 @@ enum UpdateInstaller {
     static func replaceableApp() throws -> URL {
         let app = Bundle.main.bundleURL.resolvingSymlinksInPath()
         guard app.pathExtension == "app" else {
-            throw InstallError.notReplaceable("DuoBar 不是以 App 的形式运行的")
+            throw InstallError.notReplaceable(tr("DuoBar 不是以 App 的形式运行的"))
         }
         // 直接打开“下载”等文件夹里带隔离标记的 App 时，macOS 会把它放到一个只读的临时位置运行。
         if app.path.contains("/AppTranslocation/") {
-            throw InstallError.notReplaceable("DuoBar 是从“下载”等文件夹直接打开的，macOS 让它在临时位置运行")
+            throw InstallError.notReplaceable(tr("DuoBar 是从“下载”等文件夹直接打开的，macOS 让它在临时位置运行"))
         }
         if (try? app.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly == true {
-            throw InstallError.notReplaceable("DuoBar 在只读的磁盘上（比如安装包里）")
+            throw InstallError.notReplaceable(tr("DuoBar 在只读的磁盘上（比如安装包里）"))
         }
         let folder = app.deletingLastPathComponent()
         guard FileManager.default.isWritableFile(atPath: folder.path),
               FileManager.default.isWritableFile(atPath: app.path) else {
-            throw InstallError.notReplaceable("没有权限替换“\(folder.path)”里的 DuoBar")
+            throw InstallError.notReplaceable(tr("没有权限替换“\(folder.path)”里的 DuoBar"))
         }
         return app
     }
@@ -110,17 +110,17 @@ enum UpdateInstaller {
         guard let app = apps.first(where: {
             $0.pathExtension == "app" && Bundle(url: $0)?.bundleIdentifier == Bundle.main.bundleIdentifier
         }) else {
-            throw InstallError.failed("安装包里没有找到 DuoBar")
+            throw InstallError.failed(tr("安装包里没有找到 DuoBar"))
         }
         let found = Bundle(url: app)?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
         guard let found, UpdateChecker.isSameVersion(found, version) else {
-            throw InstallError.failed("安装包里是 \(found ?? "未知版本")，不是 \(version)")
+            throw InstallError.failed(tr("安装包里是 \(found ?? tr("未知版本"))，不是 \(version)"))
         }
         var code: SecStaticCode?
         let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate)
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code,
               SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess else {
-            throw InstallError.failed("新版本的签名校验没有通过")
+            throw InstallError.failed(tr("新版本的签名校验没有通过"))
         }
         return app
     }
@@ -129,17 +129,17 @@ enum UpdateInstaller {
     private static func swapItems(_ staged: URL, _ app: URL) throws {
         if renamex_np(staged.path, app.path, UInt32(RENAME_SWAP)) == 0 { return }
         let old = staged.deletingLastPathComponent().appendingPathComponent("Old " + app.lastPathComponent)
-        guard rename(app.path, old.path) == 0 else { throw posixFailure("没法挪开旧版本") }
+        guard rename(app.path, old.path) == 0 else { throw posixFailure(tr("没法挪开旧版本")) }
         guard rename(staged.path, app.path) == 0 else {
-            let failure = posixFailure("没法放入新版本")
+            let failure = posixFailure(tr("没法放入新版本"))
             _ = rename(old.path, app.path)
             throw failure
         }
     }
 
     private static func posixFailure(_ action: String) -> InstallError {
-        let reason = POSIXErrorCode(rawValue: errno).map { POSIXError($0).localizedDescription } ?? "错误 \(errno)"
-        return .failed("\(action)：\(reason)")
+        let reason = POSIXErrorCode(rawValue: errno).map { POSIXError($0).localizedDescription } ?? tr("错误 \(errno)")
+        return .failed("\(action) · \(reason)")
     }
 
     /// 运行系统自带的命令行工具，失败时把它的输出带进错误信息。
@@ -157,7 +157,7 @@ enum UpdateInstaller {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
-            throw InstallError.failed("\(URL(fileURLWithPath: tool).lastPathComponent) 出错：\(output)")
+            throw InstallError.failed(tr("\(URL(fileURLWithPath: tool).lastPathComponent) 出错：\(output)"))
         }
         return output
     }

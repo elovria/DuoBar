@@ -9,13 +9,13 @@ enum SettingsPage: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .icon: "图标"
-        case .scenes: "场景"
-        case .metrics: "状态"
-        case .indicators: "指示灯"
-        case .menuBar: "菜单栏"
-        case .updates: "更新"
-        case .general: "通用"
+        case .icon: tr("图标")
+        case .scenes: tr("场景")
+        case .metrics: tr("状态")
+        case .indicators: tr("指示灯")
+        case .menuBar: tr("菜单栏")
+        case .updates: tr("更新")
+        case .general: tr("通用")
         }
     }
 
@@ -72,6 +72,8 @@ struct SettingsRoot: View {
             // 换页时从顶部开始，不沿用上一页的滚动位置。
             .id(page)
         }
+        .id(model.language)
+        .environment(\.locale, model.language.locale)
         .toolbar(removing: .sidebarToggle)
         .navigationTitle(page.title)
         .onAppear(perform: showRequestedPage)

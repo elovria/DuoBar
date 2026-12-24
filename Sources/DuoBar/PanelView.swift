@@ -84,6 +84,8 @@ struct PanelView: View {
         .padding(.top, Self.floating ? MenuPanelController.floatingTopInset : 0)
         .padding(.bottom, Self.floating ? MenuPanelController.floatingInset : 10)
         .frame(width: MenuMetrics.width, alignment: .top)
+        .id(model.language)
+        .environment(\.locale, model.language.locale)
         .scaleEffect(animates && shrunk && !reduceMotion ? 0.975 : 1, anchor: .topLeading)
         .onChange(of: model.layout) {
             guard animates else { return }
@@ -124,19 +126,19 @@ struct PanelView: View {
     }
 
     private var footer: some View {
-        let name = model.sceneBook.current.name
+        let name = model.sceneBook.current.displayName
         return HStack(spacing: 7) {
-            CapsuleButton(title: name.count <= 4 ? name : "场景", symbol: "square.stack.3d.up",
-                          help: "切换场景，当前为\(name)", selected: extra == .scenes) { toggleExtra(.scenes) }
-                .accessibilityLabel("切换场景，当前为\(name)")
+            CapsuleButton(title: name.count <= 4 || model.sceneBook.current.preset != nil ? name : tr("场景"), symbol: "square.stack.3d.up",
+                          help: tr("切换场景，当前为\(name)"), selected: extra == .scenes) { toggleExtra(.scenes) }
+                .accessibilityLabel(tr("切换场景，当前为\(name)"))
                 .accessibilityIdentifier("panel.scenes")
-            CapsuleButton(title: "最近变化", symbol: "clock.arrow.circlepath",
-                          help: "查看最近三次状态变化", selected: extra == .recent) { toggleExtra(.recent) }
+            CapsuleButton(title: tr("最近变化"), symbol: "clock.arrow.circlepath",
+                          help: tr("查看最近三次状态变化"), selected: extra == .recent) { toggleExtra(.recent) }
                 .accessibilityIdentifier("panel.recent")
-            CapsuleButton(title: "设置", symbol: "gearshape", help: "打开 DuoBar 设置") { model.openSettings() }
+            CapsuleButton(title: tr("设置"), symbol: "gearshape", help: tr("打开 DuoBar 设置")) { model.openSettings() }
                 .labelStyle(.iconOnly)
                 .frame(width: 36)
-            CapsuleButton(title: "退出", symbol: "power", help: "退出 DuoBar") { NSApp.terminate(nil) }
+            CapsuleButton(title: tr("退出"), symbol: "power", help: tr("退出 DuoBar")) { NSApp.terminate(nil) }
                 .labelStyle(.iconOnly)
                 .frame(width: 36)
         }
@@ -225,13 +227,13 @@ struct PanelView: View {
             WiFiSection(model: model)
         } else {
             VStack(alignment: .leading, spacing: 0) {
-                MenuTitleRow(title: "网络") { EmptyView() }
+                MenuTitleRow(title: tr("网络")) { EmptyView() }
                 ForEach(model.reading(.network).rows, id: \.label) { MenuValueRow(label: $0.label, value: $0.value) }
                 if model.network.wifiAssociated {
                     ssidRow
                 }
                 MenuDivider()
-                MenuItem(title: "网络设置…") { model.openSystemSettings(.network) }
+                MenuItem(title: tr("网络设置…")) { model.openSystemSettings(.network) }
             }
         }
     }
@@ -239,12 +241,12 @@ struct PanelView: View {
     @ViewBuilder
     private var ssidRow: some View {
         if let ssid = model.network.ssid {
-            MenuValueRow(label: "Wi-Fi 名称", value: ssid)
+            MenuValueRow(label: tr("Wi-Fi 名称"), value: ssid)
         } else {
-            MenuItem(title: model.ssidAccess == .denied ? "去开启定位权限，显示 Wi-Fi 名称…" : "显示 Wi-Fi 名称…") {
+            MenuItem(title: model.ssidAccess == .denied ? tr("去开启定位权限，显示 Wi-Fi 名称…") : tr("显示 Wi-Fi 名称…")) {
                 model.requestSSIDAccess()
             }
-            .help("macOS 只把 Wi-Fi 名称提供给有定位权限的 App，DuoBar 不会读取你的位置。")
+            .help(tr("macOS 只把 Wi-Fi 名称提供给有定位权限的 App，DuoBar 不会读取你的位置。"))
         }
     }
 
@@ -267,9 +269,9 @@ struct PanelView: View {
 
     private func action(for kind: MetricKind) -> (title: String, run: () -> Void)? {
         switch kind {
-        case .cpu, .gpu, .memory, .throughput: ("活动监视器…", { model.openActivityMonitor() })
-        case .disk: ("存储空间…", { model.openSystemSettings(.storage) })
-        case .accessory: ("蓝牙设置…", { model.openSystemSettings(.bluetooth) })
+        case .cpu, .gpu, .memory, .throughput: (tr("活动监视器…"), { model.openActivityMonitor() })
+        case .disk: (tr("存储空间…"), { model.openSystemSettings(.storage) })
+        case .accessory: (tr("蓝牙设置…"), { model.openSystemSettings(.bluetooth) })
         case .battery, .network, .volume: nil
         }
     }
@@ -278,7 +280,7 @@ struct PanelView: View {
 
     private func updateRow(_ release: ReleaseInfo) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            MenuRow(title: "DuoBar \(release.version) 可以更新", subtitle: updateProgress ?? "查看更新内容",
+            MenuRow(title: tr("DuoBar \(release.version) 可以更新"), subtitle: updateProgress ?? tr("查看更新内容"),
                     action: updateProgress == nil ? { model.openReleasePage() } : nil) {
                 IconCircle(symbol: "arrow.down", active: true)
             } trailing: {
@@ -286,16 +288,16 @@ struct PanelView: View {
                     ProgressView()
                         .controlSize(.small)
                 } else {
-                    Button("立即更新") { model.installUpdate() }
+                    Button(tr("立即更新")) { model.installUpdate() }
                         .controlSize(.small)
-                        .help("下载并校验新版本，替换当前的 DuoBar 后自动重新打开")
+                        .help(tr("下载并校验新版本，替换当前的 DuoBar 后自动重新打开"))
                     Button {
                         model.skipUpdate()
                     } label: {
                         Image(systemName: "xmark")
                     }
                     .buttonStyle(.borderless)
-                    .help("跳过这个版本")
+                    .help(tr("跳过这个版本"))
                 }
             }
             if let message = model.updateMessage {
@@ -306,8 +308,8 @@ struct PanelView: View {
 
     private var updateProgress: String? {
         switch model.updateStatus {
-        case .downloading: "正在下载…"
-        case .installing: "正在安装…"
+        case .downloading: tr("正在下载…")
+        case .installing: tr("正在安装…")
         case .idle, .checking, .upToDate, .available: nil
         }
     }
@@ -343,7 +345,7 @@ struct IndicatorControlRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("\(kind.summary)点一下打开“\(kind.settingsTitle)”。")
+            .help(tr("\(kind.summary)点一下打开“\(kind.settingsTitle)”。"))
             control
         }
         .frame(minHeight: 32)
@@ -370,7 +372,7 @@ struct IndicatorControlRow: View {
             .labelsHidden()
             .disabled(model.wifiSwitching || model.joiningSSID != nil)
         } else if kind == .muted {
-            Toggle("静音", isOn: Binding(
+            Toggle(tr("静音"), isOn: Binding(
                 get: { model.indicatorStates[.muted] == true },
                 set: { model.setMuted($0) }
             ))
@@ -378,7 +380,7 @@ struct IndicatorControlRow: View {
             .controlSize(.small)
             .labelsHidden()
         } else if needsPermission {
-            Button("开启权限") { model.requestBluetoothAccess() }
+            Button(tr("开启权限")) { model.requestBluetoothAccess() }
                 .controlSize(.small)
         }
     }
@@ -445,13 +447,13 @@ private struct BatteryDetail: View {
         let battery = model.battery
         VStack(alignment: .leading, spacing: 0) {
             let chargeTint: Color = battery.lowPowerMode ? .yellow : .green
-            MenuTitleRow(title: battery.hasBattery ? "电池" : "电源") {
+            MenuTitleRow(title: battery.hasBattery ? tr("电池") : tr("电源")) {
                 if battery.hasBattery {
                     if battery.isActivelyCharging {
                         Image(systemName: "bolt.fill")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(chargeTint)
-                            .accessibilityLabel("正在充电")
+                            .accessibilityLabel(tr("正在充电"))
                     }
                     Text("\(battery.percent)%")
                         .font(.system(size: 13))
@@ -467,7 +469,7 @@ private struct BatteryDetail: View {
             ForEach(battery.statusLines(limit: model.chargeLimit, starting: model.chargeStarting,
                                         pausedLimit: model.pausedChargeLimit), id: \.self) { MenuNote(text: $0) }
             if model.chargeLimit?.canOverride == true, battery.power != .battery, !model.chargeStarting {
-                MenuItem(title: model.chargingToFullRequested ? "正在请求充满电…" : "立即充满电",
+                MenuItem(title: model.chargingToFullRequested ? tr("正在请求充满电…") : tr("立即充满电"),
                          enabled: !model.chargingToFullRequested) {
                     model.chargeToFullNow()
                 }
@@ -478,18 +480,18 @@ private struct BatteryDetail: View {
             }
 
             if battery.hasBattery {
-                MenuValueRow(label: "电池健康度", value: model.batteryHealth.state.text)
+                MenuValueRow(label: tr("电池健康度"), value: model.batteryHealth.state.text)
                     .padding(.top, 4)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("battery.health")
-                    .help("最大容量是电池当前可储存的电量相对于全新时的百分比。循环次数由 macOS 提供。")
+                    .help(tr("最大容量是电池当前可储存的电量相对于全新时的百分比。循环次数由 macOS 提供。"))
                     .task { await model.batteryHealth.refreshIfNeeded() }
             }
 
             MenuDivider()
-            MenuSectionHeader(title: "能耗模式")
-            MenuRow(title: battery.energyModeText, subtitle: "在电池设置中更改",
-                    help: "macOS 只允许系统自己切换能耗模式",
+            MenuSectionHeader(title: tr("能耗模式"))
+            MenuRow(title: battery.energyModeText, subtitle: tr("在电池设置中更改"),
+                    help: tr("macOS 只允许系统自己切换能耗模式"),
                     action: { model.openSystemSettings(.battery) }) {
                 IconCircle(symbol: energySymbol, active: battery.lowPowerMode || battery.highPowerMode,
                            tint: battery.lowPowerMode ? .yellow : nil)
@@ -501,12 +503,12 @@ private struct BatteryDetail: View {
 
             if battery.hasBattery {
                 MenuDivider()
-                MenuSectionHeader(title: "近期 CPU 占用较高")
+                MenuSectionHeader(title: tr("近期 CPU 占用较高"))
                 energyApps
             }
 
             MenuDivider()
-            MenuItem(title: battery.hasBattery ? "电池设置…" : "能耗设置…") {
+            MenuItem(title: battery.hasBattery ? tr("电池设置…") : tr("能耗设置…")) {
                 model.openSystemSettings(.battery)
             }
         }
@@ -521,10 +523,10 @@ private struct BatteryDetail: View {
     private var energyApps: some View {
         if let hogs = model.energyHogs {
             if hogs.isEmpty {
-                MenuNote(text: "最近没有持续占用较高 CPU 的 App")
+                MenuNote(text: tr("最近没有持续占用较高 CPU 的 App"))
             } else {
                 ForEach(hogs) { hog in
-                    MenuRow(title: hog.name, help: "最近平均占用 \(Int(hog.cpu.rounded()))% CPU",
+                    MenuRow(title: hog.name, help: tr("最近平均占用 \(Int(hog.cpu.rounded()))% CPU"),
                             action: { model.activate(hog) }) {
                         if let icon = NSRunningApplication(processIdentifier: hog.pid)?.icon {
                             Image(nsImage: icon)
@@ -535,7 +537,7 @@ private struct BatteryDetail: View {
                 }
             }
         } else {
-            MenuNote(text: "正在统计…")
+            MenuNote(text: tr("正在统计…"))
         }
     }
 }
@@ -551,8 +553,8 @@ private struct VolumeDetail: View {
         let reading = model.reading(.volume)
         let muted = model.indicatorStates[.muted] == true
         VStack(alignment: .leading, spacing: 0) {
-            MenuTitleRow(title: "声音") {
-                Text(muted ? "静音" : "\(Int(((dragging ?? reading.level) * 100).rounded()))%")
+            MenuTitleRow(title: tr("声音")) {
+                Text(muted ? tr("静音") : "\(Int(((dragging ?? reading.level) * 100).rounded()))%")
                     .font(.system(size: 13))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -577,14 +579,14 @@ private struct VolumeDetail: View {
             }
             .padding(.horizontal, MenuMetrics.inset)
             .padding(.vertical, 4)
-            if let device = reading.rows.first(where: { $0.label == "输出设备" })?.value {
-                MenuSectionHeader(title: "输出")
+            if let device = reading.rows.first(where: { $0.label == tr("输出设备") })?.value {
+                MenuSectionHeader(title: tr("输出"))
                 MenuRow(title: device) {
                     IconCircle(symbol: "hifispeaker.fill", active: true)
                 }
             }
             MenuDivider()
-            MenuItem(title: "声音设置…") { model.openSystemSettings(.sound) }
+            MenuItem(title: tr("声音设置…")) { model.openSystemSettings(.sound) }
         }
     }
 }

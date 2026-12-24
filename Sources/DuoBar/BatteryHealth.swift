@@ -53,8 +53,8 @@ struct BatteryHealth: Equatable, Sendable {
     }
 
     var summary: String {
-        var parts = [maximumCapacity.map { "\($0)%" } ?? "最大容量未知"]
-        if let cycleCount { parts.append("循环 \(cycleCount) 次") }
+        var parts = [maximumCapacity.map { "\($0)%" } ?? tr("最大容量未知")]
+        if let cycleCount { parts.append(tr("循环 \(cycleCount) 次")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -67,9 +67,9 @@ final class BatteryHealthMonitor {
 
         var text: String {
             switch self {
-            case .loading: "读取中…"
+            case .loading: tr("读取中…")
             case let .available(health): health.summary
-            case .unavailable: "暂不可用"
+            case .unavailable: tr("暂不可用")
             }
         }
     }

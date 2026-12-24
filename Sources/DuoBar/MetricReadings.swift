@@ -5,21 +5,21 @@ extension MetricReading {
     static func battery(_ info: BatteryInfo) -> MetricReading {
         var rows: [DetailRow] = []
         if info.hasBattery {
-            rows.append(DetailRow(label: "电量", value: "\(info.percent)%"))
-            rows.append(DetailRow(label: "状态", value: info.stateText))
+            rows.append(DetailRow(label: tr("电量"), value: "\(info.percent)%"))
+            rows.append(DetailRow(label: tr("状态"), value: info.stateText))
             if let time = info.timeText {
-                rows.append(DetailRow(label: "时间", value: time))
+                rows.append(DetailRow(label: tr("时间"), value: time))
             }
             if info.lowPowerMode {
-                rows.append(DetailRow(label: "低电量模式", value: "已开启"))
+                rows.append(DetailRow(label: tr("低电量模式"), value: tr("已开启")))
             }
         } else {
-            rows.append(DetailRow(label: "电源", value: "电源适配器（无内置电池）"))
+            rows.append(DetailRow(label: tr("电源"), value: tr("电源适配器（无内置电池）")))
         }
         return MetricReading(
             level: info.hasBattery ? Double(info.percent) / 100 : 1,
             active: true,
-            value: info.hasBattery ? "\(info.percent)%" : "电源",
+            value: info.hasBattery ? "\(info.percent)%" : tr("电源"),
             compact: info.hasBattery ? "\(info.percent)" : "AC",
             rows: rows,
             power: info.hasBattery ? info.power : nil
@@ -28,12 +28,12 @@ extension MetricReading {
 
     /// Wi-Fi 名称那一行由面板单独处理，因为可能要显示授权按钮。
     static func network(_ info: NetworkInfo) -> MetricReading {
-        var rows = [DetailRow(label: "连接", value: info.linkText)]
+        var rows = [DetailRow(label: tr("连接"), value: info.linkText)]
         if let signal = info.signalText {
-            rows.append(DetailRow(label: "信号", value: signal))
+            rows.append(DetailRow(label: tr("信号"), value: signal))
         }
         if let detail = info.detailText {
-            rows.append(DetailRow(label: "频段", value: detail))
+            rows.append(DetailRow(label: tr("频段"), value: detail))
         }
         return MetricReading(
             level: Double(info.signalLevel) / 4,
@@ -48,25 +48,25 @@ extension MetricReading {
 
     static func cpu(_ usage: Double) -> MetricReading {
         percentage(usage, rows: [
-            DetailRow(label: "占用", value: percentText(usage)),
-            DetailRow(label: "核心", value: "\(ProcessInfo.processInfo.activeProcessorCount) 个"),
+            DetailRow(label: tr("占用"), value: percentText(usage)),
+            DetailRow(label: tr("核心"), value: tr("\(ProcessInfo.processInfo.activeProcessorCount) 个")),
         ])
     }
 
     static func gpu(_ usage: Double) -> MetricReading {
-        percentage(usage, rows: [DetailRow(label: "占用", value: percentText(usage))])
+        percentage(usage, rows: [DetailRow(label: tr("占用"), value: percentText(usage))])
     }
 
     static func memory(_ sample: MemorySample) -> MetricReading {
         let fraction = sample.total > 0 ? Double(sample.used) / Double(sample.total) : 0
         let pressure = switch sample.pressure {
-        case 4: "紧张"
-        case 2: "偏高"
-        default: "正常"
+        case 4: tr("紧张")
+        case 2: tr("偏高")
+        default: tr("正常")
         }
         return percentage(fraction, rows: [
-            DetailRow(label: "已用", value: "\(memoryText(sample.used)) / \(memoryText(sample.total))"),
-            DetailRow(label: "内存压力", value: pressure),
+            DetailRow(label: tr("已用"), value: "\(memoryText(sample.used)) / \(memoryText(sample.total))"),
+            DetailRow(label: tr("内存压力"), value: pressure),
         ])
     }
 
@@ -74,8 +74,8 @@ extension MetricReading {
         let used = max(sample.total - sample.available, 0)
         let fraction = sample.total > 0 ? Double(used) / Double(sample.total) : 0
         return percentage(fraction, rows: [
-            DetailRow(label: "已用", value: "\(fileText(used)) / \(fileText(sample.total))"),
-            DetailRow(label: "可用", value: fileText(sample.available)),
+            DetailRow(label: tr("已用"), value: "\(fileText(used)) / \(fileText(sample.total))"),
+            DetailRow(label: tr("可用"), value: fileText(sample.available)),
         ])
     }
 
@@ -89,8 +89,8 @@ extension MetricReading {
             value: speedText(total),
             compact: compactSpeed(total),
             rows: [
-                DetailRow(label: "上传", value: speedText(sample.upload)),
-                DetailRow(label: "下载", value: speedText(sample.download)),
+                DetailRow(label: tr("上传"), value: speedText(sample.upload)),
+                DetailRow(label: tr("下载"), value: speedText(sample.download)),
             ]
         )
     }
@@ -98,16 +98,16 @@ extension MetricReading {
     static func volume(_ sample: AudioSample) -> MetricReading {
         let percent = Int((sample.level * 100).rounded())
         var rows = [
-            DetailRow(label: "音量", value: "\(percent)%"),
-            DetailRow(label: "状态", value: sample.muted ? "已静音" : "正常"),
+            DetailRow(label: tr("音量"), value: "\(percent)%"),
+            DetailRow(label: tr("状态"), value: sample.muted ? tr("已静音") : tr("正常")),
         ]
         if let name = sample.deviceName {
-            rows.append(DetailRow(label: "输出设备", value: name))
+            rows.append(DetailRow(label: tr("输出设备"), value: name))
         }
         return MetricReading(
             level: sample.level,
             active: !sample.muted,
-            value: sample.muted ? "静音" : "\(percent)%",
+            value: sample.muted ? tr("静音") : "\(percent)%",
             compact: "\(percent)",
             rows: rows,
             symbol: sample.muted ? "speaker.slash.fill" : "speaker.wave.3.fill"
@@ -116,7 +116,7 @@ extension MetricReading {
 
     static func accessories(_ devices: [AccessoryBattery]) -> MetricReading {
         guard let lowest = devices.min(by: { $0.percent < $1.percent }) else {
-            return .unavailable("没有连接能读到电量的外设", value: "无")
+            return .unavailable(tr("没有连接能读到电量的外设"), value: tr("无"))
         }
         return MetricReading(
             level: Double(lowest.percent) / 100,

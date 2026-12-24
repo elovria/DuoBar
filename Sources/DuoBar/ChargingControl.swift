@@ -117,7 +117,7 @@ enum ChargingControl {
     enum ChargingError: LocalizedError {
         case unavailable
 
-        var errorDescription: String? { "这台 Mac 上用不了“立即充满电”" }
+        var errorDescription: String? { tr("这台 Mac 上用不了“立即充满电”") }
     }
 
     /// 方法存在时返回它的函数指针。

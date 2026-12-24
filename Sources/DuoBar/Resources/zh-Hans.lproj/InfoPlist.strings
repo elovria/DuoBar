@@ -1,0 +1,3 @@
+"NSBluetoothAlwaysUsageDescription" = "DuoBar 只用它判断蓝牙是否打开，用来点亮“蓝牙”指示灯，不会扫描或连接任何设备。";
+"NSLocationUsageDescription" = "macOS 只把 Wi-Fi 网络名称提供给有定位权限的 App。DuoBar 只用它在面板里显示当前和附近网络的名称，不会读取或保存你的位置。";
+"NSLocationWhenInUseUsageDescription" = "macOS 只把 Wi-Fi 网络名称提供给有定位权限的 App。DuoBar 只用它在面板里显示当前和附近网络的名称，不会读取或保存你的位置。";

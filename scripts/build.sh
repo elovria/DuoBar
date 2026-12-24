@@ -21,6 +21,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DuoBar"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp -R Sources/DuoBar/Resources/*.lproj "$APP/Contents/Resources/"
 
 # 应用图标由程序自己画出来。
 ICONSET="$ROOT/build/AppIcon.iconset"

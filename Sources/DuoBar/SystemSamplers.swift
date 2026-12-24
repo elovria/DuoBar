@@ -307,7 +307,7 @@ enum AccessoryReader {
                 .takeRetainedValue() as? Int {
                 let name = IORegistryEntryCreateCFProperty(entry, "Product" as CFString, kCFAllocatorDefault, 0)?
                     .takeRetainedValue() as? String
-                devices.append(AccessoryBattery(name: name ?? "蓝牙外设", percent: min(max(percent, 0), 100)))
+                devices.append(AccessoryBattery(name: name ?? tr("蓝牙外设"), percent: min(max(percent, 0), 100)))
             }
             IOObjectRelease(entry)
             entry = IOIteratorNext(iterator)

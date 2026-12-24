@@ -18,9 +18,9 @@ enum UpdateError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .badResponse(code): "GitHub 返回了错误（\(code)）"
-        case .noAsset: "这个版本没有可下载的安装包"
-        case .checksumMismatch: "下载的文件和发布说明里的 SHA-256 不一致，已删除"
+        case let .badResponse(code): tr("GitHub 返回了错误（\(code)）")
+        case .noAsset: tr("这个版本没有可下载的安装包")
+        case .checksumMismatch: tr("下载的文件和发布说明里的 SHA-256 不一致，已删除")
         }
     }
 }
