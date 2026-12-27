@@ -11,7 +11,7 @@ struct WiFiSection: View {
     private var listLimit: CGFloat {
         let reserved: CGFloat = 244 + (model.availableUpdate == nil ? 0 : 82)
             + (model.wifiMessage == nil ? 0 : 56)
-        return max(100, min(340, model.panelHeightLimit - reserved))
+        return max(100, min(440, model.panelHeightLimit - reserved))
     }
 
     private var currentSSID: String? {
@@ -24,6 +24,25 @@ struct WiFiSection: View {
                 if model.wifiSwitching {
                     ProgressView()
                         .controlSize(.small)
+                } else if model.network.wifiPowered {
+                    Button {
+                        Task { await model.scanWiFi() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .opacity(model.wifiScanning ? 0 : 1)
+                            .frame(width: 22, height: 22)
+                            .contentShape(Rectangle())
+                            .overlay {
+                                if model.wifiScanning {
+                                    ProgressView().controlSize(.mini).accessibilityHidden(true)
+                                }
+                            }
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(model.wifiScanning || model.joiningSSID != nil)
+                    .accessibilityIdentifier("wifi.rescan")
+                    .accessibilityLabel(model.wifiScanning ? tr("正在搜索网络…") : tr("重新搜索附近的网络"))
+                    .help(tr("重新搜索附近的网络"))
                 }
                 Toggle("Wi-Fi", isOn: Binding(
                     get: { model.network.wifiPowered },
@@ -38,6 +57,8 @@ struct WiFiSection: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            TrafficChart(history: model.traffic)
+                            MenuDivider()
                             networkList
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -62,6 +83,8 @@ struct WiFiSection: View {
                         proxy.scrollTo(ssid, anchor: .center)
                     }
                 }
+            } else {
+                TrafficChart(history: model.traffic)
             }
 
             if let message = model.wifiMessage {
@@ -108,10 +131,6 @@ struct WiFiSection: View {
             }) {
                 EmptyView()
             } trailing: {
-                if model.wifiScanning {
-                    ProgressView()
-                        .controlSize(.mini)
-                }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(.secondary)

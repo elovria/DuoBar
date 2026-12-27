@@ -20,7 +20,7 @@ struct DiskSample: Sendable {
     var available: Int64
 }
 
-struct ThroughputSample: Sendable {
+struct ThroughputSample: Sendable, Equatable {
     /// 字节/秒
     var upload: Double
     var download: Double
@@ -128,53 +128,68 @@ enum DiskReader {
     }
 }
 
-/// 网速同样需要两次采样之间的差值。
+/// 分别计算每张网卡的增量，再相加。插拔网卡时，累计字节数不能算成本次流量。
 struct ThroughputSampler {
-    private var previous: (received: UInt64, sent: UInt64, time: TimeInterval)?
+    struct Counters: Sendable {
+        let received: UInt64
+        let sent: UInt64
+    }
 
-    mutating func sample() -> ThroughputSample? {
-        guard let totals = Self.totals() else { return nil }
-        let now = ProcessInfo.processInfo.systemUptime
-        defer { previous = (totals.received, totals.sent, now) }
-        guard let previous, now > previous.time else { return nil }
+    private var previous: (interfaces: [String: Counters], time: TimeInterval)?
 
-        let elapsed = now - previous.time
-        // 网卡重置时计数器可能变小，这一次按 0 算。
-        let received = totals.received >= previous.received ? totals.received - previous.received : 0
-        let sent = totals.sent >= previous.sent ? totals.sent - previous.sent : 0
-        return ThroughputSample(upload: Double(sent) / elapsed, download: Double(received) / elapsed)
+    mutating func sample(_ interfaces: [String: Counters], at time: TimeInterval) -> ThroughputSample? {
+        defer { previous = (interfaces, time) }
+        guard let previous else { return nil }
+        let elapsed = time - previous.time
+        // 休眠、时钟跳变或长时间停采后，先重新建立基线。
+        guard elapsed > 0, elapsed <= 8 else { return nil }
+
+        var received = 0.0, sent = 0.0
+        for (name, current) in interfaces {
+            guard let old = previous.interfaces[name] else { continue }
+            if current.received >= old.received { received += Double(current.received - old.received) }
+            if current.sent >= old.sent { sent += Double(current.sent - old.sent) }
+        }
+        return ThroughputSample(upload: sent / elapsed, download: received / elapsed)
     }
 
     /// 所有 en* 网卡（Wi-Fi、以太网、USB 共享网络）的累计收发字节数。
     /// VPN 的流量最终也走这些网卡，所以不重复统计 utun。
-    private static func totals() -> (received: UInt64, sent: UInt64)? {
+    static func counters() -> [String: Counters]? {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
         var length = 0
         guard sysctl(&mib, u_int(mib.count), nil, &length, nil, 0) == 0, length > 0 else { return nil }
         var buffer = [UInt8](repeating: 0, count: length)
         guard sysctl(&mib, u_int(mib.count), &buffer, &length, nil, 0) == 0 else { return nil }
 
-        var received: UInt64 = 0, sent: UInt64 = 0
-        buffer.withUnsafeBytes { raw in
+        return buffer.withUnsafeBytes { raw in
+            var result: [String: Counters] = [:]
             var offset = 0
-            let headerSize = MemoryLayout<if_msghdr>.size
-            while offset + headerSize <= length {
-                let header = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr.self)
-                guard header.ifm_msglen > 0 else { break }
-                if Int32(header.ifm_type) == RTM_IFINFO2,
-                   offset + MemoryLayout<if_msghdr2>.size <= length {
-                    let info = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
-                    var name = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
-                    if if_indextoname(UInt32(info.ifm_index), &name) != nil,
-                       String(decoding: name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self).hasPrefix("en") {
-                        received += info.ifm_data.ifi_ibytes
-                        sent += info.ifm_data.ifi_obytes
+            let size = MemoryLayout<if_msghdr2>.size
+            while offset + 4 <= length {
+                let bytes = Int(raw.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
+                guard bytes >= 4, offset + bytes <= length else { return nil }
+                defer { offset += bytes }
+                // 路由消息的公共头依次为长度、版本、类型。
+                guard raw[offset + 3] == RTM_IFINFO2, bytes >= size else { continue }
+                let info = raw.loadUnaligned(fromByteOffset: offset, as: if_msghdr2.self)
+                let name: String
+                // 通常消息自带接口名，省去逐个网卡查询名称的系统调用。
+                if info.ifm_addrs == RTA_IFP, bytes >= size + MemoryLayout<sockaddr_dl>.size {
+                    let address = raw.loadUnaligned(fromByteOffset: offset + size, as: sockaddr_dl.self)
+                    name = withUnsafeBytes(of: address.sdl_data) {
+                        String(decoding: $0.prefix(Int(address.sdl_nlen)), as: UTF8.self)
                     }
+                } else {
+                    var buffer = [CChar](repeating: 0, count: Int(IF_NAMESIZE))
+                    guard if_indextoname(UInt32(info.ifm_index), &buffer) != nil else { continue }
+                    name = String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
                 }
-                offset += Int(header.ifm_msglen)
+                guard name.hasPrefix("en") else { continue }
+                result[name] = Counters(received: info.ifm_data.ifi_ibytes, sent: info.ifm_data.ifi_obytes)
             }
+            return result
         }
-        return (received, sent)
     }
 }
 

@@ -75,7 +75,10 @@ struct NetworkInfo: Sendable, Equatable {
 
     /// 底部圆点点亮的数量（0...4）。有线网络始终满格。
     var signalLevel: Int {
-        if link == .ethernet { return 4 }
+        link == .ethernet ? 4 : wifiSignalLevel
+    }
+
+    var wifiSignalLevel: Int {
         guard wifiAssociated, let rssi else { return 0 }
         return Self.level(forRSSI: rssi)
     }

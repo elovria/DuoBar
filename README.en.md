@@ -58,6 +58,8 @@ Draft a report in **Settings → Feedback** or [browse existing issues](https://
 <details>
 <summary>Build from source</summary>
 
+**Version 1.7.1 from source** shows download speed in blue ↓ and upload speed in orange ↑. Open the network or speed row and move the pointer over the graph to inspect up to 60 seconds of readings. The graph combines Wi-Fi, Ethernet and USB tethering and clears when sampling stops. Use the refresh button next to the Wi-Fi switch to scan again.
+
 Install the full version of Xcode with support for both architectures.
 
 ```bash

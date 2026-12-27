@@ -144,7 +144,9 @@ final class AppModel {
             // 读数里也含有已经格式化的名称和详情，切换时不能保留旧语言。
             readings = [.battery: .battery(battery), .network: .network(network)]
             if started {
-                for source in activeSources { _ = read(source) }
+                // 切换语言时保留速率采样间隔，避免把极短的一段时间放大为尖峰。
+                for source in activeSources where source != .throughput { _ = read(source) }
+                if let latest = traffic.latest { readings[.throughput] = .throughput(latest) }
                 loginItemNote = nil
                 refreshLoginItem()
             }
@@ -171,6 +173,7 @@ final class AppModel {
     /// 使用大量能耗的 App；还没统计出来时为 nil。
     private(set) var energyHogs: [EnergyHog]?
     private(set) var network = NetworkInfo.placeholder
+    private(set) var traffic = ThroughputHistory()
     private(set) var readings: [MetricKind: MetricReading] = [:]
     /// 指示灯状态；没有记录表示未知。
     private(set) var indicatorStates: [IndicatorKind: Bool] = [:]
@@ -217,6 +220,7 @@ final class AppModel {
         didSet {
             defaults.set(enablePeek, forKey: Keys.enablePeek)
             if !enablePeek { setPeek(false) }
+            onIconChange?()
         }
     }
     var peekSceneID: String {
@@ -308,15 +312,19 @@ final class AppModel {
     var panelVisible = false {
         didSet {
             scheduleSceneChange()
-            if !panelVisible { focusedDot = nil }
+            if !panelVisible {
+                focusedDot = nil
+                panelShowsTraffic = false
+            }
             networkMonitor.fastPolling = panelVisible
             if panelVisible {
                 batteryMonitor.refresh()
-                networkMonitor.refresh()
                 refreshChargeLimit()
                 bluetoothAccess = BluetoothMonitor.access
                 refreshLoginItem()
             } else {
+                // 从首页圆标发起的快速开关也不能把迟到的报错写入下次打开的面板。
+                if !wifiDetailVisible { wifiScanGeneration += 1 }
                 wifiDetailVisible = false
                 clearWiFiErrors()
                 chargeMessage = nil
@@ -334,6 +342,14 @@ final class AppModel {
     /// 面板里的电池详情是否展开。展开时才统计哪些 App 使用大量能耗。
     var batteryDetailVisible = false {
         didSet { updateEnergySampling() }
+    }
+
+    /// 首页和网络详情共用网速数据源。读取字节计数不会扫描附近 Wi-Fi。
+    var panelShowsTraffic = false {
+        didSet {
+            guard panelShowsTraffic != oldValue else { return }
+            refreshSources()
+        }
     }
 
     // MARK: 更新
@@ -412,6 +428,7 @@ final class AppModel {
     @ObservationIgnored private let location = LocationAccess()
     @ObservationIgnored private var cpuSampler = CPUSampler()
     @ObservationIgnored private var throughputSampler = ThroughputSampler()
+    @ObservationIgnored private var samplingFastTraffic = false
     @ObservationIgnored private var activeSources: Set<Source> = []
     @ObservationIgnored private var lastSampled: [Source: TimeInterval] = [:]
     /// 上一次没拿到结果（需要两次采样才能算差值）的数据源。
@@ -907,7 +924,7 @@ final class AppModel {
     private func setReading(_ kind: MetricKind, _ reading: MetricReading) {
         guard readings[kind] != reading else { return }
         readings[kind] = reading
-        onIconChange?()
+        if menuLayout.metricKinds.contains(kind) { onIconChange?() }
     }
 
     private func setIndicator(_ kind: IndicatorKind, _ on: Bool?) {
@@ -922,13 +939,14 @@ final class AppModel {
         guard indicatorStates[kind] != on else { return }
         indicatorStates[kind] = on
         if kind == .microphone || kind == .externalDisplay { scheduleSceneChange() }
-        onIconChange?()
+        if menuLayout.activeIndicators.contains(kind) { onIconChange?() }
     }
 
     // MARK: - 定时采样
 
-    private var neededSources: Set<Source> {
+    var neededSources: Set<Source> {
         var metrics = settingsVisible ? Set(MetricKind.allCases) : layout.metricKinds
+        if panelVisible && panelShowsTraffic { metrics.insert(.throughput) }
         var indicators = settingsVisible ? Set(IndicatorKind.allCases) : layout.activeIndicators
         if peeking {
             metrics.formUnion(peekLayout.metricKinds)
@@ -954,7 +972,10 @@ final class AppModel {
         }
 
         let sources = neededSources
-        guard sources != activeSources || (samplingTask == nil && !sources.isEmpty) else { return }
+        let fastTraffic = panelVisible && panelShowsTraffic
+        guard sources != activeSources || fastTraffic != samplingFastTraffic
+            || (samplingTask == nil && !sources.isEmpty) else { return }
+        samplingFastTraffic = fastTraffic
         // 新加入的差值数据源要重新开始，否则第一次结果会跨越很长一段时间。
         let added = sources.subtracting(activeSources)
         let removed = activeSources.subtracting(sources)
@@ -966,8 +987,9 @@ final class AppModel {
             cpuSampler = CPUSampler()
             readings[.cpu] = nil
         }
-        if added.contains(.throughput) {
+        if added.contains(.throughput) || removed.contains(.throughput) {
             throughputSampler = ThroughputSampler()
+            traffic = ThroughputHistory()
             readings[.throughput] = nil
         }
         activeSources = sources
@@ -975,7 +997,7 @@ final class AppModel {
 
         samplingTask?.cancel()
         samplingTask = nil
-        guard let tick = sources.map(\.interval).min() else { return }
+        guard let tick = sources.map({ interval(for: $0) }).min() else { return }
         samplingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let waiting = self?.sample(sources) else { return }
@@ -986,11 +1008,15 @@ final class AppModel {
         }
     }
 
+    private func interval(for source: Source) -> TimeInterval {
+        source == .throughput && samplingFastTraffic ? 1 : source.interval
+    }
+
     /// 返回 true 表示还有数据源在等第二次采样。
     private func sample(_ sources: Set<Source>) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
         for source in sources {
-            if !pending.contains(source), let last = lastSampled[source], now - last < source.interval - 0.25 {
+            if !pending.contains(source), let last = lastSampled[source], now - last < interval(for: source) - 0.25 {
                 continue
             }
             lastSampled[source] = now
@@ -1020,8 +1046,7 @@ final class AppModel {
             setReading(.disk, sample.map(MetricReading.disk) ?? .unavailable(tr("读不到磁盘信息")))
             setIndicator(.diskLow, sample.map { $0.total > 0 && Double($0.available) < Double($0.total) * 0.1 })
         case .throughput:
-            guard let sample = throughputSampler.sample() else { return false }
-            setReading(.throughput, .throughput(sample))
+            return sampleThroughput(ThroughputSampler.counters(), at: Date.timeIntervalSinceReferenceDate)
         case .audio:
             let sample = AudioReader.read()
             setReading(.volume, sample.map(MetricReading.volume) ?? .unavailable(tr("没有输出设备")))
@@ -1038,6 +1063,25 @@ final class AppModel {
         case .accessories:
             setReading(.accessory, .accessories(AccessoryReader.read()))
         }
+        return true
+    }
+
+    /// 曲线需要每个时刻的数值，即使速度完全相同。读数和菜单栏仅在内容变化时刷新。
+    @discardableResult
+    func sampleThroughput(_ counters: [String: ThroughputSampler.Counters]?, at time: TimeInterval) -> Bool {
+        guard let counters else {
+            throughputSampler = ThroughputSampler()
+            traffic = ThroughputHistory()
+            setReading(.throughput, .unavailable())
+            return true
+        }
+        guard let sample = throughputSampler.sample(counters, at: time) else {
+            traffic = ThroughputHistory()
+            setReading(.throughput, .unavailable(tr("正在读取…"), value: "…"))
+            return false
+        }
+        traffic.append(sample, at: time)
+        setReading(.throughput, .throughput(sample))
         return true
     }
 
@@ -1098,18 +1142,22 @@ final class AppModel {
     func setWiFiPower(_ on: Bool) {
         guard showWiFiControls, !wifiSwitching, joiningSSID == nil else { return }
         wifiScanGeneration += 1
+        let generation = wifiScanGeneration
         wifiSwitching = true
         clearWiFiErrors()
         Task {
             do {
                 try await wifiOperations.setPower(on)
             } catch {
-                wifiActionError = on
-                    ? tr("无法打开 Wi-Fi：\(error.localizedDescription)")
-                    : tr("无法关闭 Wi-Fi：\(error.localizedDescription)")
+                if generation == wifiScanGeneration {
+                    wifiActionError = on
+                        ? tr("无法打开 Wi-Fi：\(error.localizedDescription)")
+                        : tr("无法关闭 Wi-Fi：\(error.localizedDescription)")
+                }
             }
             wifiSwitching = false
             networkMonitor.refresh()
+            if generation != wifiScanGeneration, canScanWiFi { await scanWiFi() }
         }
     }
 
@@ -1122,12 +1170,13 @@ final class AppModel {
             return
         }
         wifiScanGeneration += 1
+        let generation = wifiScanGeneration
         // 正在输入密码的行必须一直存在，直到完成或取消加入。
         if !wifiNetworks.contains(where: { $0.ssid == target.ssid }) { wifiNetworks.append(target) }
         joiningSSID = target.ssid
         clearWiFiErrors()
         Task {
-            await performJoin(target)
+            await performJoin(target, generation: generation)
             joiningSSID = nil
             networkMonitor.refresh()
             refreshRememberedWiFi()
@@ -1137,7 +1186,8 @@ final class AppModel {
 
     /// 加入网络：开放网络直接连；加密网络先用 DuoBar 记住的密码，没有或者不对时在面板里问。
     /// macOS 不让 App 使用系统保存的 Wi-Fi 密码（不带密码会被拒绝，系统内部的加入接口也不对 App 开放），只能这样。
-    private func performJoin(_ target: WiFiNetwork) async {
+    private func performJoin(_ target: WiFiNetwork, generation: Int) async {
+        guard generation == wifiScanGeneration else { return }
         guard target.needsPassword else {
             await attemptJoin(target, password: nil, step: "开放网络")
             return
@@ -1147,7 +1197,7 @@ final class AppModel {
         }
         // 输错了就再问一次，直到加入成功或者用户取消。
         var hint = wifiMessage
-        while let entered = await requestPassword(for: target.ssid, hint: hint) {
+        while generation == wifiScanGeneration, let entered = await requestPassword(for: target.ssid, hint: hint) {
             if await attemptJoin(target, password: entered.password, step: "手动输入的密码") {
                 if entered.remember { WiFiPasswords.save(entered.password, for: target.ssid) }
                 return
@@ -1193,14 +1243,17 @@ final class AppModel {
     /// 试一次并记录结果；失败时把原因显示在面板里。
     @discardableResult
     private func attemptJoin(_ target: WiFiNetwork, password: String?, step: String) async -> Bool {
+        let generation = wifiScanGeneration
         do {
             try await wifiOperations.join(target.ssid, password)
             Self.wifiLog.notice("加入成功：\(step, privacy: .public)")
-            clearWiFiErrors()
+            if generation == wifiScanGeneration { clearWiFiErrors() }
             return true
         } catch {
-            Self.wifiLog.notice("加入失败（\(step, privacy: .public)）：\(error.localizedDescription, privacy: .public)")
-            wifiActionError = tr("无法加入“\(target.ssid)”：\(error.localizedDescription)")
+            Self.wifiLog.notice("加入失败：\(step, privacy: .public)")
+            if generation == wifiScanGeneration {
+                wifiActionError = tr("无法加入“\(target.ssid)”：\(error.localizedDescription)")
+            }
             return false
         }
     }

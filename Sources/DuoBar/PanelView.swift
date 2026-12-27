@@ -120,6 +120,9 @@ struct PanelView: View {
         .onChange(of: showsWiFiDetail, initial: true) { _, visible in
             model.wifiDetailVisible = visible
         }
+        .onChange(of: showsTraffic, initial: true) { _, visible in
+            model.panelShowsTraffic = visible
+        }
         .onChange(of: showsBatteryDetail, initial: true) { _, visible in
             model.batteryDetailVisible = visible
         }
@@ -154,6 +157,18 @@ struct PanelView: View {
         case .wifi: return true
         case let .slot(slot): return model.layout[slot] == .metric(.network)
         case nil: return false
+        }
+    }
+
+    private var showsTraffic: Bool {
+        guard model.panelVisible, !showingPeek else { return false }
+        switch tab {
+        case .wifi: return true
+        case let .slot(slot):
+            return model.layout[slot] == .metric(.network) || model.layout[slot] == .metric(.throughput)
+        case nil:
+            return model.network.link != .none && (showsWiFiControls || model.layout.metricKinds.contains(.network)
+                || model.layout.metricKinds.contains(.throughput))
         }
     }
 
@@ -233,6 +248,8 @@ struct PanelView: View {
                     ssidRow
                 }
                 MenuDivider()
+                TrafficChart(history: model.traffic)
+                MenuDivider()
                 MenuItem(title: tr("网络设置…")) { model.openSystemSettings(.network) }
             }
         }
@@ -253,13 +270,17 @@ struct PanelView: View {
     private func metricDetail(_ kind: MetricKind) -> some View {
         let reading = model.reading(kind)
         return VStack(alignment: .leading, spacing: 0) {
-            MenuTitleRow(title: kind.title) {
-                Text(reading.value)
-                    .font(.system(size: 13))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+            if kind == .throughput {
+                TrafficChart(history: model.traffic)
+            } else {
+                MenuTitleRow(title: kind.title) {
+                    Text(reading.value)
+                        .font(.system(size: 13))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(reading.rows, id: \.label) { MenuValueRow(label: $0.label, value: $0.value) }
             }
-            ForEach(reading.rows, id: \.label) { MenuValueRow(label: $0.label, value: $0.value) }
             if let action = action(for: kind) {
                 MenuDivider()
                 MenuItem(title: action.title, action: action.run)

@@ -61,6 +61,7 @@ struct PanelTiles: View {
     private struct TileInfo {
         var title: String
         var subtitle: String?
+        var traffic: TrafficLabels?
         var active = false
         var tint: Color?
         var iconAction: (() -> Void)?
@@ -73,17 +74,17 @@ struct PanelTiles: View {
         case .wifi:
             // 不是三合一图标的一部分，等胶囊滑到位再出现。
             let info = networkInfo(title: "Wi-Fi")
-            ModuleTile(title: info.title, subtitle: info.subtitle, active: info.active, tint: info.tint,
+            ModuleTile(title: info.title, subtitle: info.subtitle, traffic: info.traffic, active: info.active, tint: info.tint,
                        expanded: selected == item, reveal: reveal, iconAction: info.iconAction, iconHelp: info.iconHelp,
                        action: { onSelect?(item) }) {
                 SymbolGlyph(name: model.network.wifiPowered ? "wifi" : "wifi.slash",
-                            variable: model.network.wifiAssociated ? Double(max(model.network.signalLevel, 1)) / 4 : nil)
+                            variable: model.network.wifiAssociated ? Double(max(model.network.wifiSignalLevel, 1)) / 4 : nil)
                     .opacity(reveal)
             }
         case let .slot(slot):
             if let content = model.layout[slot] {
                 let info = info(for: content)
-                ModuleTile(title: info.title, subtitle: info.subtitle, active: info.active, tint: info.tint,
+                ModuleTile(title: info.title, subtitle: info.subtitle, traffic: info.traffic, active: info.active, tint: info.tint,
                            expanded: selected == item, reveal: reveal, iconAction: info.iconAction, iconHelp: info.iconHelp,
                            action: { onSelect?(item) }) {
                     DuoPartGlyph(slot: slot, state: model.iconState, progress: progress,
@@ -102,9 +103,16 @@ struct PanelTiles: View {
         case .metric(.network): return networkInfo(title: model.network.link == .ethernet ? tr("网络") : "Wi-Fi")
         case .metric(.battery): return batteryInfo
         case .metric(.volume): return volumeInfo
-        case let .metric(kind): return TileInfo(title: kind.title, subtitle: model.reading(kind).value)
+        case let .metric(kind):
+            return TileInfo(title: kind.title, subtitle: model.reading(kind).value,
+                            traffic: kind == .throughput ? traffic : nil)
         case .indicators: return indicatorsInfo
         }
+    }
+
+    private var traffic: TrafficLabels? {
+        guard selected == nil, model.network.link != .none else { return nil }
+        return TrafficLabels(model.traffic.latest)
     }
 
     private func networkInfo(title: String) -> TileInfo {
@@ -112,6 +120,7 @@ struct PanelTiles: View {
         let canToggle = model.canToggleWiFiFromIcon
         return TileInfo(
             title: title, subtitle: network.headline,
+            traffic: model.layout.metricKinds.contains(.throughput) ? nil : traffic,
             active: network.link != .none && network.link != .other || network.wifiAssociated,
             iconAction: canToggle ? { model.setWiFiPower(!network.wifiPowered) } : nil,
             iconHelp: network.wifiPowered ? tr("关闭 Wi-Fi") : tr("打开 Wi-Fi")

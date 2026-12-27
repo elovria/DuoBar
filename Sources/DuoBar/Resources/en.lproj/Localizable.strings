@@ -173,6 +173,12 @@
 "偏高" = "Elevated";
 "已用" = "Used";
 "可用" = "Available";
+"本机网速" = "Mac network speed";
+"现在" = "Now";
+"%lld 秒前" = "%lld s ago";
+"最近 %lld 秒" = "Last %lld s";
+"合计 Wi-Fi、以太网和 USB 共享网络的流量。将指针移到曲线上查看当时的网速。" = "Includes Wi-Fi, Ethernet and USB tethering. Move the pointer over the graph to see speeds at that time.";
+"重新搜索附近的网络" = "Scan again for nearby networks";
 "上传" = "Upload";
 "下载" = "Download";
 "音量" = "Volume";
@@ -411,8 +417,8 @@
 "重新读取网络名称…" = "Reload Network Names…";
 "去开启定位权限…" = "Enable Location Services…";
 "显示网络名称…" = "Show Network Names…";
-"系统暂未返回名称，点此重试" = "macOS hasn’t returned a name. Click to retry.";
-"macOS 只把网络名称提供给有定位权限的 App" = "macOS requires location access to show names.";
+"系统暂未返回名称，点此重试" = "Name unavailable. Click to retry.";
+"macOS 只把网络名称提供给有定位权限的 App" = "macOS requires location access.";
 "DuoBar 只用它显示网络名称，不会读取你的位置。" = "DuoBar uses this permission to show network names. It doesn’t read your location.";
 "已知网络" = "Known Networks";
 "正在搜索网络…" = "Scanning…";

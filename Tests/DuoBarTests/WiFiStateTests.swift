@@ -362,4 +362,55 @@ struct WiFiStateTests {
         await model.scanWiFi()
         #expect(model.wifiMessage == original)
     }
+
+    @Test("Manual refresh shares the automatic scan already in progress")
+    func manualRescanIsCoalesced() async throws {
+        let scan = OperationGate<WiFiScan>()
+        let model = model(scan: { try await scan.wait() })
+        defer { model.panelVisible = false; scan.fail() }
+        model.panelVisible = true
+        model.wifiDetailVisible = true
+        try await waitUntil { scan.calls == 1 }
+        await model.scanWiFi()
+        #expect(scan.calls == 1)
+        scan.succeed(WiFiScan(networks: [target], unnamed: 0))
+        try await waitUntil { !model.wifiScanning }
+        #expect(model.wifiNetworks == [target])
+    }
+
+    @Test("Leaving and reopening a list while joining cannot resurrect a password prompt")
+    func staleJoinDoesNotPromptOnReopen() async throws {
+        let joining = OperationGate<Void>()
+        var secured = target
+        secured.needsPassword = true
+        let model = model(join: { _, _ in try await joining.wait() }, password: { _ in "fixture" })
+        defer { model.panelVisible = false; joining.fail() }
+        model.panelVisible = true
+        model.wifiDetailVisible = true
+        model.join(secured)
+        try await waitUntil { joining.calls == 1 }
+        model.wifiDetailVisible = false
+        model.wifiDetailVisible = true
+        joining.fail()
+        try await waitUntil { model.joiningSSID == nil || model.passwordPromptSSID != nil }
+        #expect(model.joiningSSID == nil)
+        #expect(model.passwordPromptSSID == nil)
+        #expect(model.wifiMessage == nil)
+    }
+
+    @Test("A failed quick toggle cannot leave an old error in a newly opened panel")
+    func stalePowerFailureAfterReopen() async throws {
+        let power = OperationGate<Void>()
+        let model = model(power: { _ in try await power.wait() })
+        defer { model.panelVisible = false; power.fail() }
+        model.panelVisible = true
+        model.setWiFiPower(false)
+        try await waitUntil { power.calls == 1 }
+        model.panelVisible = false
+        model.panelVisible = true
+        model.wifiDetailVisible = true
+        power.fail()
+        try await waitUntil { !model.wifiSwitching }
+        #expect(model.wifiMessage == nil)
+    }
 }

@@ -140,8 +140,8 @@ extension NetworkInfo {
     }
 
     var signalWord: String {
-        if link == .ethernet { return tr("有线") }
-        return [tr("无"), tr("较弱"), tr("一般"), tr("良好"), tr("极佳")][signalLevel]
+        // “信号”描述已关联的 Wi-Fi，即使此时主路径走以太网。
+        [tr("无"), tr("较弱"), tr("一般"), tr("良好"), tr("极佳")][wifiSignalLevel]
     }
 
     var signalText: String? {

@@ -13,7 +13,7 @@ final class NetworkMonitor: NSObject {
 
     /// 面板打开时加快刷新，让信号强度看起来是“活的”。
     var fastPolling = false {
-        didSet { if started, fastPolling != oldValue { restartPolling() } }
+        didSet { if started, fastPolling != oldValue { restartPolling(immediately: fastPolling) } }
     }
 
     private let pathMonitor = NWPathMonitor()
@@ -77,16 +77,18 @@ final class NetworkMonitor: NSObject {
         NSWorkspace.shared.notificationCenter.addObserver(
             self, selector: #selector(didWake), name: NSWorkspace.didWakeNotification, object: nil
         )
-        restartPolling()
+        restartPolling(immediately: true)
     }
 
-    private func restartPolling() {
+    private func restartPolling(immediately: Bool) {
         pollTask?.cancel()
+        if immediately { refresh() }
         let interval: Duration = fastPolling ? .seconds(2) : .seconds(8)
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
-                self?.refresh()
-                try? await Task.sleep(for: interval, tolerance: interval / 4)
+                do { try await Task.sleep(for: interval, tolerance: interval / 4) } catch { return }
+                guard let self else { return }
+                self.refresh()
             }
         }
     }

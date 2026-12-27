@@ -256,6 +256,7 @@ struct ModuleTile<Glyph: View>: View {
     var title: String
     /// nil 时只显示标题，比如指示灯都没亮时。
     var subtitle: String?
+    var traffic: TrafficLabels?
     var active: Bool
     var tint: Color?
     var expanded: Bool
@@ -304,7 +305,7 @@ struct ModuleTile<Glyph: View>: View {
         Button(action: action) { content().contentShape(Rectangle()) }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
-            .accessibilityValue(subtitle ?? "")
+            .accessibilityValue([subtitle, traffic?.summary].compactMap { $0 }.joined(separator: " · "))
             .accessibilityHint(expanded ? tr("收起详情") : tr("展开详情"))
     }
 
@@ -327,6 +328,7 @@ struct ModuleTile<Glyph: View>: View {
             .lineLimit(1)
             .truncationMode(.tail)
             Spacer(minLength: 4)
+            if let traffic { traffic.compact.fixedSize() }
             Image(systemName: "chevron.right")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.secondary)

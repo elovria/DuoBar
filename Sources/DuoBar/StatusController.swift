@@ -20,6 +20,22 @@ final class StatusController: NSObject {
     private var embeddedPercentTarget: CGFloat = 0
     private var percentStyleInitialized = false
 
+    /// 信号强度、详情或提示文字变化时，图案可能仍是同一帧。
+    private struct ButtonImage: Equatable {
+        let state: IconState
+        let scale: CGFloat
+        let percent: Int?
+        let progress: CGFloat
+        let motion: IconMotion.Frame
+
+        func render() -> NSImage {
+            MenuBarIcon.image(for: state, scale: scale, embeddedPercent: percent,
+                              embeddedPercentProgress: progress, motion: motion)
+        }
+    }
+
+    private var lastImage: ButtonImage?
+
     /// 系统按这个名字记住图标在菜单栏里的位置（用户按住 ⌘ 拖动后也会记住）。
     private static let autosaveName = "DuoBar"
 
@@ -108,6 +124,7 @@ final class StatusController: NSObject {
 
     @objc private func screenPowerChanged(_ notification: Notification) {
         screenAwake = notification.name == NSWorkspace.screensDidWakeNotification
+        trackOptionIfNeeded()
         updateButton()
     }
 
@@ -131,7 +148,7 @@ final class StatusController: NSObject {
 
     /// 仅在指针停在本图标或面板打开时读取修饰键位，不监听全局键盘事件。
     private var watchesOption: Bool {
-        model.enablePeek && (hoveringButton || (model.panelVisible && !model.panelClosing))
+        screenAwake && model.enablePeek && (hoveringButton || (model.panelVisible && !model.panelClosing))
     }
 
     private func trackOptionIfNeeded() {
@@ -181,7 +198,9 @@ final class StatusController: NSObject {
             animateEmbeddedPercent(to: target)
         }
 
-        renderButton(state: state, availablePercent: availablePercent)
+        guard screenAwake else { return }
+        renderButton(state: state)
+        updateAccessibility()
     }
 
     private func animateIcon() {
@@ -190,9 +209,9 @@ final class StatusController: NSObject {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(16))
                 guard let self, !Task.isCancelled else { return }
-                let running = self.iconMotion.frame(at: ProcessInfo.processInfo.systemUptime).inFlight
-                self.renderButton()
-                if !running {
+                let frame = self.iconMotion.frame(at: ProcessInfo.processInfo.systemUptime)
+                self.renderButton(frame: frame)
+                if !frame.inFlight {
                     self.iconAnimationTask = nil
                     return
                 }
@@ -200,15 +219,19 @@ final class StatusController: NSObject {
         }
     }
 
-    private func renderButton(state: IconState? = nil, availablePercent: Int? = nil) {
+    private func renderButton(state: IconState? = nil, frame: IconMotion.Frame? = nil) {
         guard let button = statusItem.button else { return }
         let state = state ?? model.menuIconState
-        let percent = availablePercent ?? (model.battery.hasBattery && state.ring != nil ? model.battery.percent : nil)
-        var motion = iconMotion.frame(at: ProcessInfo.processInfo.systemUptime)
+        let percent = embeddedPercentProgress > 0 && model.battery.hasBattery && state.ring != nil
+            ? model.battery.percent : nil
+        var motion = frame ?? iconMotion.frame(at: ProcessInfo.processInfo.systemUptime)
         motion.focusedDot = !model.peeking && model.layout.usesIndicators ? model.focusedDot : nil
-        button.image = MenuBarIcon.image(for: state, scale: CGFloat(model.effectiveIconScale),
-                                         embeddedPercent: percent,
-                                         embeddedPercentProgress: embeddedPercentProgress, motion: motion)
+        let image = ButtonImage(state: state, scale: model.effectiveIconScale, percent: percent,
+                                progress: embeddedPercentProgress, motion: motion)
+        if lastImage != image {
+            button.image = image.render()
+            lastImage = image
+        }
 
         // 从圆环样式切回左侧文字时，等圆环收拢后再显示文字，避免两个数字短暂重叠。
         let hidesTitle = embeddedPercentTarget > 0 || embeddedPercentProgress > 0.001
@@ -217,6 +240,11 @@ final class StatusController: NSObject {
             button.title = title
             button.imagePosition = title.isEmpty ? .imageOnly : .imageTrailing
         }
+    }
+
+    /// 仅在读数或偏好变化时刷新说明，不在动画的每一帧重复拼接本地化文字。
+    private func updateAccessibility() {
+        guard let button = statusItem.button else { return }
         let summary = model.accessibilitySummary
         let tip = model.enablePeek && !model.peeking ? summary + "\n" + tr("按住 ⌥ 临时查看") : summary
         if button.toolTip != tip {
