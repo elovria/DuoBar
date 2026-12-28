@@ -466,7 +466,8 @@ enum DuoParts {
     }
 
     /// 设置窗口里的位置示意图：高亮一个位置，其余变淡。
-    static func diagram(highlight: Slot, center: CGPoint, radius R: CGFloat, style: DuoStyle) -> [DuoMark] {
+    static func diagram(highlight: Slot, center: CGPoint, radius R: CGFloat, style: DuoStyle,
+                        dimAlpha: CGFloat) -> [DuoMark] {
         let ringMarks = ring(loop: circle(center, R), lineWidth: style.ringWidth * R, level: 0.7,
                              bottomGap: DuoSpec.bottomGapFraction, topGap: 0, trackAlpha: 0.35, fillAlpha: 1)
         let parts: [(Slot, [DuoMark])] = [
@@ -475,7 +476,7 @@ enum DuoParts {
             (.dots, dots(center: center, radius: R, style: style,
                          lights: Array(repeating: DotLight(on: true), count: IconLayout.dotCount))),
         ]
-        return parts.map { slot, marks in .layer(alpha: slot == highlight ? 1 : 0.18, marks) }
+        return parts.map { slot, marks in .layer(alpha: slot == highlight ? 1 : dimAlpha, marks) }
     }
 }
 

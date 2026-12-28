@@ -118,6 +118,26 @@ struct PlacementMenu<Items: View>: View {
     }
 }
 
+/// 设置里的原尺寸图标，复用菜单栏的几何参数。
+struct MenuBarGlyph: View {
+    let state: IconState
+    let scale: CGFloat
+    let embeddedPercent: Int?
+    var embeddedProgress: CGFloat = 1
+    var ink: Color = .primary
+
+    var body: some View {
+        let metrics = MenuBarIcon.metrics(scale: scale)
+        Canvas { context, _ in
+            context.draw(DuoParts.combined(state, center: metrics.center, radius: metrics.radius, style: metrics.style,
+                                           embeddedPercent: embeddedPercent, embeddedPercentProgress: embeddedProgress),
+                         color: ink)
+        }
+        .frame(width: metrics.size.width, height: metrics.size.height)
+        .accessibilityHidden(true)
+    }
+}
+
 /// 模拟一段菜单栏：搜索、DuoBar、控制中心、时间，看图标在菜单栏里的实际效果。
 struct MenuBarMock: View {
     let state: IconState
@@ -126,11 +146,17 @@ struct MenuBarMock: View {
     var embeddedPercent: Int?
     var embeddedProgress: CGFloat = 0
     let dark: Bool
+    var desktop = false
 
     var body: some View {
         let metrics = MenuBarIcon.metrics(scale: scale)
         let ink: Color = dark ? .white : .black.opacity(0.85)
         HStack(spacing: 11) {
+            if desktop {
+                Image(systemName: "apple.logo")
+                Text("DuoBar").fontWeight(.semibold)
+                Spacer(minLength: 12)
+            }
             Image(systemName: "magnifyingglass")
             HStack(spacing: 3) {
                 if let percentTitle {
@@ -138,15 +164,8 @@ struct MenuBarMock: View {
                         .monospacedDigit()
                         .transition(.opacity.combined(with: .move(edge: .trailing)))
                 }
-                Canvas { context, size in
-                    let offset = metrics.center.y - metrics.size.height / 2
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2 + offset)
-                    context.draw(DuoParts.combined(state, center: center, radius: metrics.radius, style: metrics.style,
-                                                   embeddedPercent: embeddedPercent,
-                                                   embeddedPercentProgress: embeddedProgress),
-                                 color: ink)
-                }
-                .frame(width: metrics.size.width, height: metrics.size.height)
+                MenuBarGlyph(state: state, scale: scale, embeddedPercent: embeddedPercent,
+                             embeddedProgress: embeddedProgress, ink: ink)
             }
             Image(systemName: "switch.2")
             Text("9:41")
@@ -155,10 +174,14 @@ struct MenuBarMock: View {
         .foregroundStyle(ink)
         .padding(.horizontal, 12)
         .frame(height: max(28, metrics.size.height + 6))
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(dark ? Color(white: 0.13) : Color(white: 0.93))
-        )
+        .background {
+            if desktop {
+                Rectangle().fill(.regularMaterial)
+            } else {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(dark ? Color(white: 0.13) : Color(white: 0.93))
+            }
+        }
         // 让系统颜色按这条菜单栏的深浅取值。
         .environment(\.colorScheme, dark ? .dark : .light)
     }
@@ -167,14 +190,17 @@ struct MenuBarMock: View {
 /// 设置里每一行左边的小图：高亮这一行对应的位置。
 struct SlotDiagram: View {
     let slot: Slot
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Canvas { context, size in
             let center = CGPoint(x: size.width / 2, y: size.height / 2)
             let radius = min(size.width, size.height) / 2.35
-            context.draw(DuoParts.diagram(highlight: slot, center: center, radius: radius, style: .menuBar),
-                         color: .primary)
+            context.draw(DuoParts.diagram(highlight: slot, center: center, radius: radius, style: .menuBar,
+                                          dimAlpha: scheme == .dark ? 0.42 : 0.22),
+                         color: .accentColor)
         }
+        .accessibilityHidden(true)
     }
 }
 
@@ -200,21 +226,112 @@ struct IndicatorDotRow: View {
     let model: AppModel
     let index: Int
     @Binding var dropTarget: String?
+    var compact = false
+
+    private var current: IndicatorKind? { model.layout.indicators[index] }
+    private var title: String { current?.title ?? tr("空着") }
+    private var position: String { tr("圆点 \(index + 1)") }
 
     var body: some View {
-        let current = model.layout.indicators[index]
-        Picker(selection: Binding(
-            get: { current },
-            set: { kind in
-                withAnimation(.snappy) {
-                    if let kind {
-                        model.showIndicator(kind, atDot: index)
-                    } else {
-                        model.setIndicator(nil, atDot: index)
+        Group {
+            if compact {
+                Menu {
+                    if model.layout.canClearIndicator(at: index) {
+                        choice(nil)
+                        Divider()
                     }
+                    ForEach(IndicatorKind.allCases) { kind in
+                        choice(kind)
+                    }
+                } label: {
+                    compactLabel.accessibilityElement(children: .ignore)
                 }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .accessibilityLabel(position)
+                .accessibilityValue(title)
+                .accessibilityIdentifier("settings.dot.\(index)")
+                .help((current?.summary ?? tr("设置这个位置的指示灯")) + "\n" + tr("拖动圆点可以交换位置。"))
+            } else {
+                picker
             }
-        )) {
+        }
+        .dragRow(id: "dot:\(index)", target: $dropTarget, preview: title) { source in
+            if source.hasPrefix("dot:"), let from = Int(source.dropFirst(4)),
+               model.layout.indicators.indices.contains(from), from != index {
+                withAnimation(.snappy) { model.swapIndicators(from, index) }
+                return true
+            }
+            if source.hasPrefix("indicator:"), let kind = IndicatorKind(rawValue: String(source.dropFirst(10))) {
+                withAnimation(.snappy) { model.showIndicator(kind, atDot: index) }
+                return true
+            }
+            return false
+        }
+    }
+
+    // 四个菜单从左到右和图标里的四个点一一对应。
+    private var compactLabel: some View {
+        VStack(spacing: 6) {
+            if let current {
+                if model.indicatorStates[current] == true {
+                    IndicatorBadge(kind: current, on: true, size: 26)
+                } else {
+                    let tint = current.tint?.color ?? .secondary
+                    IndicatorIcon(kind: current)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(tint)
+                        .frame(width: 26, height: 26)
+                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+            } else {
+                Image(systemName: "plus.circle.dashed")
+                    .font(.system(size: 21))
+                    .foregroundStyle(.secondary)
+                    .frame(height: 26)
+            }
+            HStack(spacing: 4) {
+                Text(title)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+
+    private func select(_ kind: IndicatorKind?) {
+        withAnimation(.snappy) {
+            if let kind {
+                model.showIndicator(kind, atDot: index)
+            } else {
+                model.setIndicator(nil, atDot: index)
+            }
+        }
+    }
+
+    private func choice(_ kind: IndicatorKind?) -> some View {
+        Button {
+            select(kind)
+        } label: {
+            let name = kind?.title ?? tr("空着")
+            if kind == current {
+                Label(name, systemImage: "checkmark")
+            } else {
+                Text(name)
+            }
+        }
+    }
+
+    private var picker: some View {
+        Picker(selection: Binding(get: { current }, set: select)) {
             if model.layout.canClearIndicator(at: index) {
                 Text(tr("空着")).tag(IndicatorKind?.none)
                 Divider()
@@ -230,22 +347,11 @@ struct IndicatorDotRow: View {
             HStack(spacing: 10) {
                 DotDiagram(index: index)
                     .frame(width: 26, height: 16)
-                Text(tr("圆点 \(index + 1)"))
+                Text(position)
                 if let current {
                     IndicatorBadge(kind: current, on: model.indicatorStates[current] == true, size: 18)
                 }
             }
-        }
-        .dragRow(id: "dot:\(index)", target: $dropTarget, preview: current?.title ?? tr("空着")) { source in
-            if source.hasPrefix("dot:"), let from = Int(source.dropFirst(4)), from != index {
-                withAnimation(.snappy) { model.swapIndicators(from, index) }
-                return true
-            }
-            if source.hasPrefix("indicator:"), let kind = IndicatorKind(rawValue: String(source.dropFirst(10))) {
-                withAnimation(.snappy) { model.showIndicator(kind, atDot: index) }
-                return true
-            }
-            return false
         }
     }
 }

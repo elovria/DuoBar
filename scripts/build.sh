@@ -14,7 +14,12 @@ if [[ -z "${DEVELOPER_DIR:-}" && "$(xcode-select -p)" == *CommandLineTools* && -
 fi
 
 # 同一个安装包同时支持 Apple silicon 和 x86-64 版 macOS。
-BUILD=(-c release --arch arm64 --arch x86_64)
+# SwiftPM 的通用构建有时把最低系统版本也写成 SDK 版本，AppKit 就会沿用旧版控件。
+# 链接时分别传入兼容下限和实际编译所用的 macOS SDK。
+MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' Resources/Info.plist)
+SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version)
+BUILD=(-c release --arch arm64 --arch x86_64
+       -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_OS" -Xlinker "$SDK_VERSION")
 swift build "${BUILD[@]}"
 BIN="$(swift build "${BUILD[@]}" --show-bin-path)/DuoBar"
 ARCHS=" $(xcrun lipo -archs "$BIN") "

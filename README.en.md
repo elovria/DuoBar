@@ -22,7 +22,7 @@ DuoBar fits your battery, network and system activity into one Mac menu bar icon
 | **Center** | Wi-Fi, Ethernet or a personal hotspot | Check signal strength or switch Wi-Fi networks |
 | **Four dots** | Mute, Bluetooth audio, VPN and memory pressure, from left to right | Hover over an indicator to highlight its dot in the menu bar |
 
-Drag rows in **Settings → Icon** to rearrange the readings. You can also use all four dots as a meter for CPU usage or network speed.
+In **1.7.2 built from source**, open **Settings → Icon** to preview the icon on a light or dark menu bar. Hover over a row or dot to highlight it in the enlarged icon. Click the icon to see the panel open. Drag rows or dots to swap them, or use all four dots as a meter for CPU usage or network speed.
 
 ## Switch scenes or take a quick look
 

@@ -4,46 +4,59 @@ import SwiftUI
 struct IconSettingsPage: View {
     @Bindable var model: AppModel
     @State private var dropTarget: String?
+    @State private var highlightedSlot: Slot?
+    @State private var highlightedDot: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var embeddedPercent: Int? {
+        model.percentMode == .onRing && model.battery.hasBattery && model.layout[.ring] != nil
+            ? model.battery.percent : nil
+    }
 
     var body: some View {
         Section {
-            IconPreview(model: model)
-            Picker(tr("正在编辑"), selection: Binding(
-                get: { model.sceneBook.current.id },
-                set: { model.chooseScene($0) }
-            )) {
-                ForEach(model.sceneBook.scenes) { scene in
-                    Text(scene.displayName).tag(scene.id)
-                }
-            }
-        } footer: {
-            SectionNote(tr("点胶囊慢放拆分动画。下方修改会自动存入所选场景。"))
+            IconPreview(model: model, embeddedPercent: embeddedPercent,
+                        highlightedSlot: highlightedSlot, highlightedDot: highlightedDot)
         }
 
         Section {
             ForEach(Slot.allCases) { slot in
                 slotRow(slot)
+                    .onHover { inside in
+                        if inside { highlightedSlot = slot }
+                        else if highlightedSlot == slot { highlightedSlot = nil }
+                    }
             }
         } header: {
-            Text(tr("三个位置"))
-        } footer: {
-            SectionNote(tr("按住一行拖到另一行上，可以交换两个位置。")) {
-                Button(tr("恢复默认")) {
+            HStack {
+                Text(tr("图标布局"))
+                Spacer()
+                Button {
                     withAnimation(.snappy) { model.resetLayout() }
+                } label: {
+                    Label(tr("恢复默认"), systemImage: "arrow.counterclockwise")
                 }
+                .buttonStyle(.borderless)
+                .font(.callout)
+                .disabled(model.layout == .standard)
             }
         }
 
         if model.layout.usesIndicators {
             Section {
-                ForEach(0 ..< IconLayout.dotCount, id: \.self) { index in
-                    IndicatorDotRow(model: model, index: index, dropTarget: $dropTarget)
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(0 ..< IconLayout.dotCount, id: \.self) { index in
+                        if index != 0 { Divider() }
+                        IndicatorDotRow(model: model, index: index, dropTarget: $dropTarget, compact: true)
+                            .onHover { inside in
+                                if inside, model.layout.indicators[index] != nil { highlightedDot = index }
+                                else if highlightedDot == index { highlightedDot = nil }
+                            }
+                    }
                 }
+                .onDisappear { highlightedDot = nil }
             } header: {
                 Text(tr("独立指示灯"))
-            } footer: {
-                SectionNote(tr("底部 4 个圆点各自显示一项开关状态，按住一行拖到另一行上可以交换。"))
             }
         }
 
@@ -64,12 +77,14 @@ struct IconSettingsPage: View {
                 }
             }
         } header: {
-            Text(tr("图标大小"))
-        } footer: {
-            SectionNote(tr("拖动滑块无级调节，菜单栏里的图标会跟着变化。")) {
+            HStack {
+                Text(tr("图标大小"))
+                Spacer()
                 Button(tr("恢复 100%")) {
                     withAnimation(.snappy) { model.iconScale = 1 }
                 }
+                .buttonStyle(.borderless)
+                .font(.callout)
                 .disabled(abs(model.iconScale - 1) < 0.005)
             }
         }
@@ -109,8 +124,10 @@ struct IconSettingsPage: View {
 
     // MARK: - 三个位置
 
+    @ViewBuilder
     private func slotRow(_ slot: Slot) -> some View {
-        Picker(selection: Binding(
+        let movable = model.layout[slot] != .indicators
+        let picker = Picker(selection: Binding(
             get: { model.layout[slot] },
             set: { value in withAnimation(.snappy) { model.setContent(value, for: slot) } }
         )) {
@@ -128,36 +145,48 @@ struct IconSettingsPage: View {
             }
         } label: {
             HStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.tertiary)
+                    .opacity(movable ? 1 : 0)
+                    .accessibilityHidden(true)
                 SlotDiagram(slot: slot)
-                    .frame(width: 26, height: 28)
-                RowLabel(title: slot.title, detail: slot.hint)
+                    .frame(width: 24, height: 24)
+                Text(slot.title)
             }
         }
-        .dragRow(id: "slot:\(slot.rawValue)", target: $dropTarget,
-                 preview: model.layout[slot]?.title ?? tr("不显示")) { source in
-            guard source.hasPrefix("slot:"), let raw = Int(source.dropFirst(5)),
-                  let from = Slot(rawValue: raw), from != slot
-            else { return false }
-            return withAnimation(.snappy) { model.swapSlots(from, slot) }
+        .help(movable ? slot.hint + "\n" + tr("按住一行拖到另一行上，可以交换两个位置。") : slot.hint)
+        .accessibilityIdentifier("settings.slot.\(slot.rawValue)")
+        if movable {
+            picker.dragRow(id: "slot:\(slot.rawValue)", target: $dropTarget,
+                           preview: model.layout[slot]?.title ?? tr("不显示")) { source in
+                guard source.hasPrefix("slot:"), let raw = Int(source.dropFirst(5)),
+                      let from = Slot(rawValue: raw), from != slot
+                else { return false }
+                return withAnimation(.snappy) { model.swapSlots(from, slot) }
+            }
+        } else {
+            picker
         }
     }
 
     // MARK: - 大小
 
     private var sizeRow: some View {
-        LabeledContent(tr("大小")) {
-            HStack(spacing: 8) {
-                Image(systemName: "circle")
-                    .imageScale(.small)
-                    .foregroundStyle(.secondary)
-                Slider(value: $model.iconScale, in: MenuBarIcon.scaleRange)
-                Image(systemName: "circle")
-                    .imageScale(.large)
-                    .foregroundStyle(.secondary)
-                Text("\(Int((model.iconScale * 100).rounded()))%")
-                    .monospacedDigit()
-                    .frame(width: 42, alignment: .trailing)
-            }
+        let percent = "\(Int((model.iconScale * 100).rounded()))%"
+        return HStack(spacing: 12) {
+            MenuBarGlyph(state: model.iconState, scale: model.effectiveIconScale, embeddedPercent: embeddedPercent)
+                .frame(width: 34, height: 34)
+            Slider(value: $model.iconScale, in: MenuBarIcon.scaleRange)
+                .labelsHidden()
+                .accessibilityLabel(tr("图标大小"))
+                .accessibilityValue(percent)
+                .accessibilityIdentifier("settings.iconScale")
+                .help(tr("拖动滑块无级调节，菜单栏里的图标会跟着变化。"))
+            Text(percent)
+                .monospacedDigit()
+                .frame(width: 42, alignment: .trailing)
+                .accessibilityHidden(true)
         }
     }
 
@@ -167,86 +196,5 @@ struct IconSettingsPage: View {
         let icon = MenuBarIcon.metrics(scale: model.effectiveIconScale).contentHeight
         guard icon > bar else { return nil }
         return tr("有屏幕的菜单栏只有 \(Int(bar)) 点高，图标超出的部分会被裁掉。")
-    }
-}
-
-/// 最上面的预览：左边是面板顶部的胶囊，点一下播放和面板里一样的拆分动画；右边是菜单栏里的实际效果。
-private struct IconPreview: View {
-    let model: AppModel
-    @State private var split = false
-    @State private var demo: Task<Void, Never>?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var embeddedPercent: Int? {
-        model.battery.hasBattery && model.layout[.ring] != nil ? model.battery.percent : nil
-    }
-
-    var body: some View {
-        // 窗口窄的时候，菜单栏的样子换到下面。
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 20) {
-                glyph
-                menuBars
-            }
-            VStack(spacing: 12) {
-                glyph
-                menuBars
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .onAppear {
-            guard !reduceMotion else { return }
-            demo = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(0.6))
-                guard !Task.isCancelled else { return }
-                playDemo()
-            }
-        }
-        .onChange(of: reduceMotion) { if reduceMotion { demo?.cancel(); split = false } }
-        .onDisappear { demo?.cancel() }
-    }
-
-    /// 面板顶部的胶囊，和面板里用的是同一份，平时是合起来的样子。
-    private var glyph: some View {
-        Button(action: playDemo) {
-            PanelTiles(model: model, progress: split ? 1 : 0, shrinksWhenMerged: true)
-                .frame(width: 300)
-                .padding(10)
-                .background(.fill.quaternary,
-                            in: RoundedRectangle(cornerRadius: MenuPanelController.cornerRadius, style: .continuous))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(tr("点击预览打开面板时的拆分动画"))
-    }
-
-    private var menuBars: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach([false, true], id: \.self) { dark in
-                MenuBarMock(state: model.iconState, scale: CGFloat(model.effectiveIconScale),
-                            percentTitle: model.percentTitle,
-                            embeddedPercent: embeddedPercent,
-                            embeddedProgress: model.percentMode == .onRing ? 1 : 0,
-                            dark: dark)
-            }
-        }
-        .fixedSize()
-    }
-
-    /// 平时是合起来的样子：拆开，停一会儿，再合回去。
-    private func playDemo() {
-        demo?.cancel()
-        guard !reduceMotion else {
-            split.toggle()
-            return
-        }
-        demo = Task { @MainActor in
-            // 设置里慢放，方便辨认每个部件如何拆分。
-            withAnimation(.spring(duration: 0.65, bounce: 0.2)) { split = true }
-            try? await Task.sleep(for: .seconds(2.2))
-            guard !Task.isCancelled else { return }
-            withAnimation(.spring(duration: 0.65, bounce: 0.1)) { split = false }
-        }
     }
 }

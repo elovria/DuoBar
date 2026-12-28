@@ -13,9 +13,6 @@ struct PanelTiles: View {
     var selected: PanelTab?
     /// 点胶囊时调用。nil 表示只用来展示（设置里的预览），胶囊不响应点击。
     var onSelect: ((PanelTab) -> Void)?
-    /// 高度跟着拆分进度变：合起来时只有一个胶囊高，拆开时往下长出其他胶囊。
-    /// 设置里的预览用；面板打开时窗口已经按拆开后的大小定好，不用。
-    var shrinksWhenMerged = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 从上到下：外圈、中间、底部圆点。
@@ -38,14 +35,7 @@ struct PanelTiles: View {
                 }
             }
         }
-        .frame(height: shrinksWhenMerged ? mergedHeight : nil, alignment: .top)
         .allowsHitTesting(onSelect != nil)
-    }
-
-    /// 第一个胶囊的高度，加上其他胶囊按进度滑出来的距离。
-    private var mergedHeight: CGFloat {
-        let step = ModuleTile<EmptyView>.height + Self.spacing
-        return ModuleTile<EmptyView>.height + CGFloat(max(tabs.count - 1, 0)) * step * progress
     }
 
     /// 要显示的胶囊：图标上有的位置，网络不在图标上时再加一个 Wi-Fi。
